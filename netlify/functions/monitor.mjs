@@ -1,5 +1,6 @@
 import { getStore } from '@netlify/blobs';
 import webpush from 'web-push';
+import { sendFcmToRegisteredDevices } from './fcm-send.mjs';
 
 const VAPID_PUBLIC_KEY = Netlify.env.get('VAPID_PUBLIC_KEY');
 const VAPID_PRIVATE_KEY = Netlify.env.get('VAPID_PRIVATE_KEY');
@@ -100,7 +101,11 @@ export default async () => {
     try { await webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'high' }); sent++; }
     catch (error) { if ([404, 410].includes(error.statusCode)) await subs.delete(item.key); }
   }
+  const nativeSent = await sendFcmToRegisteredDevices({
+    title: `AI GOLD ANALYZER · ${signal.side}`,
+    body: `إشارة ${signal.side === 'BUY' ? 'شراء' : 'بيع'} مؤكدة · الدخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)}`
+  });
   await state.set('last-signal-key', signalKey);
-  console.log(`Signal ${signal.side}; notifications sent: ${sent}`);
+  console.log(`Signal ${signal.side}; web notifications sent: ${sent}; native notifications sent: ${nativeSent}`);
 };
 export const config = { schedule: '*/5 * * * *' };
