@@ -77,8 +77,8 @@ async function getBars(interval, limit) {
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
 }
 export default async () => {
-  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) throw new Error('Missing VAPID environment variables');
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  const webPushReady = !!(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
+  if (webPushReady) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
   const [H, M, C] = await Promise.all([getBars('4h', 180), getBars('15m', 192), getBars('5m', 288)]);
   const signal = analyze(H, M, C);
   const state = getStore('gold-push-state');
@@ -86,20 +86,22 @@ export default async () => {
   if (signal.side === 'WAIT') { if (previous) await state.delete('last-signal-key'); return; }
   const signalKey = `${signal.side}:${signal.candleTime}:${signal.entry}`;
   if (signalKey === previous) return;
-  const subs = getStore('gold-push-subscriptions');
-  const listed = await subs.list();
-  const payload = JSON.stringify({
-    title: `AI GOLD ANALYZER · ${signal.side}`,
-    body: `إشارة ${signal.side === 'BUY' ? 'شراء' : 'بيع'} مؤكدة حسب شروط المحلل · الدخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)} · ${signal.score}/6`,
-    tag: `gold-${signalKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`,
-    url: '/'
-  });
   let sent = 0;
-  for (const item of listed.blobs) {
-    const sub = await subs.get(item.key, { type: 'json' });
-    if (!sub) continue;
-    try { await webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'high' }); sent++; }
-    catch (error) { if ([404, 410].includes(error.statusCode)) await subs.delete(item.key); }
+  if (webPushReady) {
+    const subs = getStore('gold-push-subscriptions');
+    const listed = await subs.list();
+    const payload = JSON.stringify({
+      title: `AI GOLD ANALYZER · ${signal.side}`,
+      body: `إشارة ${signal.side === 'BUY' ? 'شراء' : 'بيع'} مؤكدة حسب شروط المحلل · الدخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)} · ${signal.score}/6`,
+      tag: `gold-${signalKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`,
+      url: '/'
+    });
+    for (const item of listed.blobs) {
+      const sub = await subs.get(item.key, { type: 'json' });
+      if (!sub) continue;
+      try { await webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'high' }); sent++; }
+      catch (error) { if ([404, 410].includes(error.statusCode)) await subs.delete(item.key); }
+    }
   }
   const nativeSent = await sendFcmToRegisteredDevices({
     title: `AI GOLD ANALYZER · ${signal.side}`,
