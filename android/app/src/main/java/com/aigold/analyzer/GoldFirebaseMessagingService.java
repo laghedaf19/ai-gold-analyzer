@@ -12,8 +12,7 @@ import com.google.firebase.messaging.RemoteMessage;
 public class GoldFirebaseMessagingService extends FirebaseMessagingService {
     @Override public void onNewToken(String token) {
         super.onNewToken(token);
-        // TODO: POST this FCM token to a secured Netlify function.
-        // The server must send messages through Firebase Admin SDK.
+        FcmTokenRegistrar.register(getApplicationContext(), token);
     }
 
     @Override public void onMessageReceived(RemoteMessage message) {
