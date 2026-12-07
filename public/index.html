@@ -262,14 +262,18 @@ $("reset").addEventListener("click",()=>{data={h4:null,m15:null,m5:null};["h4","
   return true;
  }
  function updateToggleUI() {
+  const nativeApp = !!(window.AndroidGold && window.AndroidGold.isNativeApp());
   const saved = localStorage.getItem('goldPushEnabled') === '1';
-  const permission = ('Notification' in window) ? Notification.permission : 'unsupported';
-  const pushOn = saved && permission === 'granted';
+  const permission = nativeApp ? (window.AndroidGold.notificationsEnabled() ? 'granted' : 'denied') :
+   (('Notification' in window) ? Notification.permission : 'unsupported');
+  const pushOn = nativeApp ? permission === 'granted' : (saved && permission === 'granted');
   const monitorOn = localStorage.getItem('goldLocalMonitor') === '1';
   $('enablePush').textContent = 'الإشعارات: ' + (pushOn ? 'ON' : 'OFF');
   $('enablePush').setAttribute('aria-pressed', String(pushOn));
   $('enablePush').className = 'btn' + (pushOn ? '' : ' secondary');
-  $('notificationState').textContent = permission === 'unsupported' ? 'المتصفح لا يدعم الإشعارات' :
+  $('notificationState').textContent = nativeApp ?
+   (pushOn ? 'إشعارات Android الأصلية مفعّلة عبر Firebase' : 'إشعارات Android غير مفعّلة؛ اسمح بها من إعدادات الهاتف') :
+   permission === 'unsupported' ? 'المتصفح لا يدعم الإشعارات' :
    permission === 'denied' ? 'مرفوضة من إعدادات الهاتف/المتصفح' :
    pushOn ? 'الإذن مسموح والاشتراك محفوظ على الهاتف' : 'غير مفعّلة أو لم يُسمح بالإذن';
   $('localMonitor').textContent = 'المراقبة: ' + (monitorOn ? 'ON' : 'OFF');
@@ -279,6 +283,16 @@ $("reset").addEventListener("click",()=>{data={h4:null,m15:null,m5:null};["h4","
  async function enablePush() {
   const status = $('pushStatus');
   try {
+   if (window.AndroidGold && window.AndroidGold.isNativeApp()) {
+    if (window.AndroidGold.notificationsEnabled()) {
+     status.textContent = 'إشعارات Android الأصلية مفعّلة. الهاتف مسجل لإشعارات Firebase.';
+    } else {
+     window.AndroidGold.requestNotifications();
+     status.textContent = 'طلبنا إذن إشعارات Android. وافق على السماح، ثم أعد فتح التطبيق.';
+    }
+    setTimeout(updateToggleUI, 700);
+    return;
+   }
    if (!('Notification' in window)) throw new Error('هذا المتصفح لا يدعم الإشعارات');
    if (localStorage.getItem('goldPushEnabled') === '1' && Notification.permission === 'granted') {
     const reg = await registerWorker();
