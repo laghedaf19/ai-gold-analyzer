@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.google.firebase.FirebaseApp;
+import com.google.firebase.messaging.FirebaseMessaging;
 
 public class MainActivity extends AppCompatActivity {
     private static final String SITE_URL = "https://lucent-pavlova-ee8cac.netlify.app/";
@@ -23,6 +24,8 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(state);
         setupNotifications();
         FirebaseApp.initializeApp(this);
+        FirebaseMessaging.getInstance().getToken()
+            .addOnSuccessListener(token -> FcmTokenRegistrar.register(getApplicationContext(), token));
 
         webView = new WebView(this);
         webView.getSettings().setJavaScriptEnabled(true);
