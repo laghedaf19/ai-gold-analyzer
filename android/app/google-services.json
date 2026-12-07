@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "337149188762",
+    "project_id": "ai-gold-analyzer-e55e3",
+    "storage_bucket": "ai-gold-analyzer-e55e3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:337149188762:android:f28c338538b74ae2575d23",
+        "android_client_info": {
+          "package_name": "com.aigold.analyzer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAWztr9aYVwguiE2n5LEoz16967J64NhKU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
