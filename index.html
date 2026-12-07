@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>AI GOLD ANALYZER</title>
+<style>
+:root{--bg:#0b1220;--panel:#121d30;--panel2:#17243a;--line:#263750;--txt:#edf3fb;--muted:#9aabc2;--gold:#f2c66d;--green:#35c58b;--red:#ff6878;--blue:#69a9ff;--amber:#f3b95f}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -10%,#1b2c48 0,transparent 35%),var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:18px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.brand{display:flex;align-items:center;gap:11px}.logo{width:43px;height:43px;border-radius:13px;background:linear-gradient(135deg,#f4d58d,#a96d21);display:grid;place-items:center;color:#17130b;font-weight:900;font-size:20px}.brand h1{font-size:18px;margin:0;letter-spacing:.5px}.brand p{margin:3px 0 0;color:var(--muted);font-size:11px}.pill{border:1px solid #34513f;color:#78e0ae;background:#102b25;padding:7px 11px;border-radius:30px;font-size:11px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:1.4fr .9fr;gap:14px}.card{background:linear-gradient(160deg,rgba(22,35,56,.97),rgba(15,25,42,.97));border:1px solid var(--line);border-radius:17px;padding:16px;box-shadow:0 10px 30px #0002}.market{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.symbol{font-size:12px;color:var(--muted)}.price{font-size:30px;font-weight:800;margin-top:4px;letter-spacing:.3px}.sub{font-size:11px;color:var(--muted)}.goldtag{color:var(--gold);font-size:12px}.section{font-size:13px;font-weight:750;margin:0 0 12px}.chartbox{height:370px;overflow:hidden;border-radius:12px;background:#0d1727;border:1px solid #24354c;margin-top:14px}.chartbox iframe{width:100%;height:100%;border:0}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:13px}.metric{background:#0d1829;border:1px solid #24354c;border-radius:12px;padding:11px}.metric small{color:var(--muted);font-size:10px}.metric strong{display:block;margin-top:5px;font-size:14px}.signal{display:flex;justify-content:space-between;align-items:center;gap:10px}.signalword{font-size:25px;font-weight:900;letter-spacing:.5px}.wait{color:var(--amber)}.buy{color:var(--green)}.sell{color:var(--red)}.score{font-size:12px;color:var(--muted)}.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.level{background:#0d1829;border:1px solid #263750;border-radius:11px;padding:10px}.level span{display:block;font-size:10px;color:var(--muted)}.level b{display:block;margin-top:5px;font-size:13px;direction:ltr;text-align:right}.steps{display:grid;gap:8px}.step{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0d1829;border:1px solid #263750;padding:10px;border-radius:11px}.step .name{font-size:12px}.status{font-size:10px;border-radius:30px;padding:5px 8px;background:#273044;color:#b8c6d9;white-space:nowrap}.status.ok{background:#12382e;color:#75e2b1}.status.no{background:#3b2029;color:#ff9ba5}.status.info{background:#2b2b24;color:#f3d08a}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.upload{border:1px dashed #49617f;background:#0d1829;padding:12px;border-radius:12px}.upload label{font-size:12px;font-weight:700;display:block;margin-bottom:7px}.upload input{width:100%;font-size:11px;color:var(--muted)}.hint{font-size:10px;color:var(--muted);line-height:1.7;margin:9px 0 0}.btn{border:0;border-radius:11px;background:linear-gradient(135deg,#f4d58d,#c38b39);color:#1b160d;font-weight:850;padding:12px 16px;font-size:13px;cursor:pointer;width:100%;margin-top:12px}.btn.secondary{background:#1c2d46;color:#dce8f7;border:1px solid #3a5271}.note{font-size:11px;line-height:1.8;color:#b9c7d9}.warning{border-right:3px solid var(--amber);padding:9px 11px;background:#2b261c;border-radius:8px;color:#f3d8a3;font-size:11px;line-height:1.8;margin-top:12px}.footer{text-align:center;color:#7488a4;font-size:10px;padding:18px}
+@media(max-width:820px){.wrap{padding:12px}.grid,.two{grid-template-columns:1fr}.chartbox{height:310px}.top{align-items:flex-start}.pill{font-size:10px}.metrics{gap:6px}.metric{padding:9px}.price{font-size:26px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="top">
+  <div class="brand"><div class="logo">Au</div><div><h1>AI GOLD ANALYZER</h1><p>ICT MULTI-TIMEFRAME • XAUUSD</p></div></div>
+  <div class="pill">● ICT RULE ENGINE · v0.3</div>
+ </header>
+
+ <div class="grid">
+  <section class="card">
+   <div class="market">
+    <div><div class="symbol">GOLD / U.S. DOLLAR</div><div class="price" id="price">—</div><div class="sub" id="priceNote">السعر المباشر من BiQuote · UTC</div></div>
+    <div class="goldtag">XAUUSD <span style="color:#9aabc2">·</span> ICT</div>
+   </div>
+   <div class="chartbox">
+    <iframe title="TradingView XAUUSD chart" src="https://www.tradingview.com/widgetembed/?frameElementId=tv_gold&symbol=OANDA%3AXAUUSD&interval=5&hidesidetoolbar=1&symboledit=1&saveimage=1&toolbarbg=0b1220&theme=dark&style=1&timezone=Etc%2FUTC&withdateranges=1&hideideas=1&studies=%5B%5D&locale=en" allowtransparency="true" scrolling="no"></iframe>
+   </div>
+   <div class="metrics">
+    <div class="metric"><small>H4 BIAS</small><strong id="bias">غير محدد</strong></div>
+    <div class="metric"><small>M15 LIQUIDITY</small><strong id="liq">غير محددة</strong></div>
+    <div class="metric"><small>M5 SETUP</small><strong id="setup">في الانتظار</strong></div>
+   </div>
+  </section>
+
+  <aside class="card">
+   <h2 class="section">قرار التحليل</h2>
+   <div class="signal"><div><div class="sub">CURRENT SIGNAL</div><div class="signalword wait" id="signal">WAIT</div></div><div class="score" id="confidence">0 / 7 شروط</div></div>
+   <div class="levels">
+    <div class="level"><span>ENTRY</span><b id="entry">—</b></div>
+    <div class="level"><span>STOP LOSS</span><b id="sl">—</b></div>
+    <div class="level"><span>TAKE PROFIT</span><b id="tp">—</b></div>
+   </div>
+   <div class="warning">نسخة تجريبية: لا تعتمد على الإشارة للتداول الحقيقي. لا تُرسل أوامر إلى FTMO أو MT5، ومصدر السعر قد يختلف عن وسيطك. اكتمال 7/7 لا يضمن نجاح الصفقة.</div>
+   <h2 class="section" style="margin-top:18px">ICT CHECKLIST</h2>
+   <div class="steps" id="checklist">
+    <div class="step"><span class="name">اتجاه H4</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">سيولة M15</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">سحب السيولة M5</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">كسر الهيكل MSS</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">FVG</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">تأكيد CISD</span><span class="status">WAITING</span></div>\n     <div class="step"><span class="name">إعادة اختبار FVG</span><span class="status">WAITING</span></div>
+   </div>
+  </aside>
+ </div>
+
+ <section class="card" style="margin-top:14px">
+  <h2 class="section">إشعارات الهاتف والمراقبة</h2>
+  <p class="note">فعّل الإشعارات مرة واحدة. بعد ذلك يسجل الهاتف الاشتراك، والخادم يفحص شروط الذهب كل 5 دقائق ويرسل تنبيهاً عند ظهور إشارة مؤكدة، حتى إذا أغلقت التطبيق، بشرط بقاء إذن الإشعارات والاتصال بالإنترنت.</p>
+  <div class="two" style="margin-top:10px">
+   <div><button class="btn" id="enablePush" aria-pressed="false">الإشعارات: OFF</button><div class="hint" id="notificationState">الحالة الفعلية: غير مفعّلة</div></div>
+   <div><button class="btn secondary" id="localMonitor" aria-pressed="false">المراقبة: OFF</button><div class="hint" id="monitorState">الحالة الفعلية: متوقفة</div></div>
+  </div>
+  <div class="hint" id="pushStatus" role="status">جاري التحقق من حالة الهاتف...</div>
+ </section>
+
+ <div class="two">
+  <section class="card">
+   <h2 class="section">بيانات الذهب المباشرة</h2>
+   <p class="note">تقدر تجيب الشموع مباشرة من الإنترنت بلا CSV. خاص الاتصال بالإنترنت، والبيانات من مزود خارجي وقد تختلف شوية على سعر وسيطك.</p>
+   <button class="btn" id="liveLoad">تحميل بيانات XAUUSD وتحليلها مباشرة</button>
+   <div id="liveStatus" class="hint" role="status">مازال ما تحملاتش البيانات المباشرة.</div>
+   <div id="dataInfo" class="hint">مصدر البيانات: — · آخر تحديث: —</div>
+   <div class="upload" style="margin-top:12px">
+   <h2 class="section">أو إدخال ملفات CSV يدوياً</h2>
+   <div class="upload"><label for="h4">ملف شموع H4 بصيغة CSV</label><input id="h4" type="file" accept=".csv,text/csv"></div>
+   <div class="upload" style="margin-top:9px"><label for="m15">ملف شموع M15 بصيغة CSV</label><input id="m15" type="file" accept=".csv,text/csv"></div>
+   <div class="upload" style="margin-top:9px"><label for="m5">ملف شموع M5 بصيغة CSV</label><input id="m5" type="file" accept=".csv,text/csv"></div>
+   <button class="btn" id="analyze">حلّل بيانات الذهب</button>
+   <button class="btn secondary" id="reset">إعادة ضبط التحليل</button>
+   <p class="hint">صدّر بيانات OHLC من منصتك بصيغة CSV. الأعمدة المطلوبة: time, open, high, low, close. خاص يكون الملف مرتب من الأقدم إلى الأحدث. تقدر تكون أسماء الأعمدة بحروف كبيرة أو صغيرة.</p>
+  </section>
+  <section class="card">
+   <h2 class="section">منهجية التحليل</h2>
+   <p class="note"><b style="color:#f2c66d">H4 — الاتجاه:</b> يقدّر اتجاه السوق من آخر القمم والقيعان المحورية.</p>
+   <p class="note"><b style="color:#f2c66d">M15 — السيولة:</b> يحدد القمم والقيعان القريبة كمناطق محتملة لتجمع أوامر الوقف.</p>
+   <p class="note"><b style="color:#f2c66d">M5 — التنفيذ:</b> يبحث عن اختراق قمة/قاع سابق ثم إغلاق رجوعي، وبعده كسر هيكل، وفجوة سعرية، وتأكيد إغلاق.</p>
+   <p class="note">التحليل آلي وتقريبي وليس ذكاءً اصطناعياً أو ضماناً للنتيجة. قواعد CISD وMSS هنا تعريفات برمجية مبسطة وتحتاج اختباراً بصرياً ومقارنة مع وسيطك.</p>
+  </section>
+ </div>
+ <div class="footer">AI GOLD ANALYZER · Prototype v0.3 · BiQuote OHLC + live tick · إشارات تعليمية فقط</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let data={h4:null,m15:null,m5:null};
+function parseCSV(text){
+ const lines=text.trim().split(/\r?\n/); if(lines.length<10) throw Error("الملف خاصو يحتوي على 10 شموع على الأقل");
+ const delim=lines[0].includes(";")?";":",";
+ const headers=lines[0].split(delim).map(x=>x.trim().toLowerCase().replace(/["']/g,""));
+ const find=(names)=>headers.findIndex(h=>names.some(n=>h===n||h.includes(n)));
+ const ix={time:find(["time","date","datetime"]),open:find(["open"]),high:find(["high"]),low:find(["low"]),close:find(["close"])};
+ if([ix.open,ix.high,ix.low,ix.close].some(v=>v<0)) throw Error("ما لقيتش أعمدة Open/High/Low/Close");
+ const rows=lines.slice(1).map(l=>{const a=l.split(delim).map(x=>x.trim().replace(/["']/g,""));return {time:ix.time>=0?a[ix.time]:"",open:+a[ix.open],high:+a[ix.high],low:+a[ix.low],close:+a[ix.close]}}).filter(c=>[c.open,c.high,c.low,c.close].every(Number.isFinite)&&c.high>=c.low);
+ if(rows.length<10) throw Error("عدد الشموع الصالحة قليل");
+ return rows;
+}
+function pivots(c,n=2){
+ let highs=[],lows=[];
+ for(let i=n;i<c.length-n;i++){
+  let ph=true,pl=true;
+  for(let j=i-n;j<=i+n;j++){if(j===i)continue;if(c[j].high>=c[i].high)ph=false;if(c[j].low<=c[i].low)pl=false;}
+  if(ph)highs.push({i,p:c[i].high}); if(pl)lows.push({i,p:c[i].low});
+ }
+ return {highs,lows};
+}
+function analyze(){
+ if(!data.h4||!data.m15||!data.m5){alert("خاص بيانات H4 وM15 وM5 قبل التحليل.");return}
+ const H=data.h4,M=data.m15,C=data.m5;
+ if(H.length<30||M.length<30||C.length<40){alert("البيانات قليلة. حمّل على الأقل 30 شمعة H4 وM15 و40 شمعة M5.");return}
+ const allRows=[...H,...M,...C];
+ if(allRows.some(c=>![c.open,c.high,c.low,c.close].every(Number.isFinite)||c.high<c.low||c.open>c.high||c.open<c.low||c.close>c.high||c.close<c.low)){
+  alert("كاين خلل فبعض بيانات OHLC. راجع ملفات CSV أو أعد تحميل البيانات.");return;
+ }
+ const p4=pivots(H,2),p15=pivots(M,2),last=C.at(-1);
+ const two=a=>a.slice(-2);
+ let bull4=false,bear4=false,bias="محايد";
+ if(p4.highs.length>=2&&p4.lows.length>=2){
+  const hh=two(p4.highs),ll=two(p4.lows);
+  bull4=hh[1].p>hh[0].p&&ll[1].p>ll[0].p;
+  bear4=hh[1].p<hh[0].p&&ll[1].p<ll[0].p;
+ }
+ if(bull4)bias="صاعد"; else if(bear4)bias="هابط";
+ // Liquidity is detected independently of H4 bias. Use the latest confirmed M15 swing.
+ const refHigh=p15.highs.at(-1),refLow=p15.lows.at(-1);
+ const targetHigh=!!refHigh,targetLow=!!refLow;
+ // Scan a wider recent window of CLOSED M5 candles; sweep = wick through level + close back across it.
+ let sweep=null;
+ const scanStart=Math.max(2,C.length-49);
+ for(let i=scanStart;i<C.length;i++){
+  if(refLow&&C[i].low<refLow.p&&C[i].close>refLow.p) sweep={side:"bull",i,level:refLow.p,extreme:C[i].low};
+  if(refHigh&&C[i].high>refHigh.p&&C[i].close<refHigh.p) sweep={side:"bear",i,level:refHigh.p,extreme:C[i].high};
+ }
+ // Retest means price returns to the swept M15 level after the sweep and rejects it.
+ let retest=false,retestIndex=-1;
+ if(sweep){
+  for(let i=sweep.i+1;i<C.length;i++){
+   const touched=sweep.side==="bull"?C[i].low<=sweep.level&&C[i].high>=sweep.level:C[i].high>=sweep.level&&C[i].low<=sweep.level;
+   const rejected=sweep.side==="bull"?C[i].close>sweep.level:C[i].close<sweep.level;
+   if(touched&&rejected){retest=true;retestIndex=i;break;}
+  }
+ }
+ // CISD: after the retest, close through the OPEN of the last opposing candle.
+ let cisd=false,cisdLevel=null,cisdIndex=-1;
+ if(retest){
+  for(let i=retestIndex+1;i<C.length;i++){
+   for(let j=i-1;j>retestIndex;j--){
+    const opposing=sweep.side==="bull"?C[j].close<C[j].open:C[j].close>C[j].open;
+    if(opposing){cisdLevel=C[j].open;break;}
+   }
+   if(cisdLevel!==null){
+    const crossed=sweep.side==="bull"?C[i].close>cisdLevel:C[i].close<cisdLevel;
+    if(crossed){cisd=true;cisdIndex=i;break;}
+    cisdLevel=null;
+   }
+  }
+ }
+ // FVG must form after CISD (three-candle imbalance).
+ let fvg=null;
+ if(cisd){
+  for(let i=Math.max(2,cisdIndex+2);i<C.length;i++){
+   if(sweep.side==="bull"&&C[i].low>C[i-2].high) fvg={side:"bull",low:C[i-2].high,high:C[i].low,index:i};
+   if(sweep.side==="bear"&&C[i].high<C[i-2].low) fvg={side:"bear",low:C[i].high,high:C[i-2].low,index:i};
+  }
+ }
+ const biasAligned=!!((sweep?.side==="bull"&&bull4)||(sweep?.side==="bear"&&bear4));
+ const checks=[!!(bull4||bear4),!!(sweep&&(sweep.side==="bull"?targetLow:targetHigh)),!!sweep,retest,cisd,!!fvg];
+ const score=checks.filter(Boolean).length;
+ let side="WAIT",entry=null,sl=null,tp=null;
+ // Do not issue a trade while H4 is neutral or points against the M5 setup.
+ const confirmed=score===6&&biasAligned&&sweep&&fvg;
+ if(confirmed){
+  side=sweep.side==="bull"?"BUY":"SELL";entry=last.close;
+  sl=sweep.side==="bull"?Math.min(sweep.extreme,...C.slice(sweep.i).map(x=>x.low))-0.10:Math.max(sweep.extreme,...C.slice(sweep.i).map(x=>x.high))+0.10;
+  const validStop=sweep.side==="bull"?sl<entry:sl>entry;
+  const risk=Math.abs(entry-sl);
+  if(validStop&&Number.isFinite(risk)&&risk>0)tp=side==="BUY"?entry+2*risk:entry-2*risk;
+  else{side="WAIT";entry=sl=tp=null;}
+ }
+ $("bias").textContent=bias;
+ $("liq").textContent=refHigh&&refLow?"قمم وقيعان محورية": "بيانات غير كافية";
+ $("setup").textContent=!sweep?"لا يوجد سحب مؤكد":sweep.side==="bull"?"سحب أسفل القاع السابق ثم رجوع":"سحب أعلى القمة السابقة ثم رجوع";
+ $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
+ $("confidence").textContent=score+" / 6 شروط";
+ $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
+ $("price").textContent=last.close.toFixed(2);$("priceNote").textContent="آخر إغلاق M5 · السعر اللحظي يظهر بعد التحميل";
+ const items=[
+  ["اتجاه H4",!!(bull4||bear4),bull4?"اتجاه صاعد":bear4?"اتجاه هابط":"هيكل غير واضح أو محايد"],
+  ["سيولة M15",!!(refHigh&&refLow),sweep?.side==="bull"?"القاع السابق مستهدف":sweep?.side==="bear"?"القمة السابقة مستهدفة":"تم تحديد القمم والقيعان السابقة"],
+  ["سحب السيولة M5",!!sweep,sweep?(sweep.side==="bull"?"ذيل تحت القاع وإغلاق فوقه":"ذيل فوق القمة وإغلاق تحتها"):"لم يظهر اختراق بالذيل ثم إغلاق عكسي"],
+  ["إعادة اختبار منطقة السيولة",retest,retest?"رجوع للمستوى بعد السحب مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
+  ["تأكيد CISD",cisd,cisd?"إغلاق تجاوز افتتاح آخر شمعة معاكسة":"ما تأكدش الإغلاق فوق/تحت افتتاح آخر شمعة معاكسة"],
+  ["FVG بعد CISD",!!fvg,fvg?(fvg.side==="bull"?"فجوة صاعدة بعد CISD":"فجوة هابطة بعد CISD"):"ما ظهرتش فجوة بعد CISD"]
+ ];
+ $("checklist").innerHTML=items.map(([n,ok,detail])=>`<div class="step"><span class="name">${n} · ${detail}</span><span class="status ${ok?"ok":"no"}">${ok?"FOUND":"NOT FOUND"}</span></div>`).join("");
+ if(confirmed&&!biasAligned){$("priceNote").textContent="الإعداد مكتمل لكن اتجاه H4 غير موافق؛ لا توجد صفقة.";}
+}
+["h4","m15","m5"].forEach(id=>$(id).addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{data[id]=parseCSV(await f.text());e.target.parentElement.style.borderColor="#35c58b";e.target.parentElement.querySelector("label").textContent=f.name+" ✓"}catch(err){alert(err.message);data[id]=null}}));
+$("analyze").addEventListener("click",analyze);
+async function loadLive(){
+ const btn=$("liveLoad"),status=$("liveStatus");btn.disabled=true;btn.textContent="جاري تحميل بيانات الذهب...";
+ status.textContent="كنجيبو الشموع المغلقة من BiQuote...";
+ try{
+  const frames=[["h4","4h",180],["m15","15m",192],["m5","5m",288]];
+  const results=await Promise.all(frames.map(async([key,interval,limit])=>{
+   const url=`https://biquote.io/api/XAUUSD/ohlc?interval=${interval}&limit=${limit}`;
+   const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error(`${key.toUpperCase()} HTTP ${r.status}`);
+   const j=await r.json();if(!Array.isArray(j.bars))throw Error(`صيغة بيانات ${key.toUpperCase()} غير متوقعة`);
+   const rows=j.bars.filter(b=>b.isOpen===false).map(b=>({time:b.openTime,open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close)}))
+    .filter(b=>[b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=b.low).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+   if(rows.length<30)throw Error(`شموع ${key.toUpperCase()} المغلقة غير كافية`);return[key,rows];
+  }));
+  results.forEach(([k,v])=>data[k]=v);
+  let quoteNote="",quotePrice=null,quoteLabel="";
+  try{const qres=await fetch("https://biquote.io/api/XAUUSD?allowStale=true",{cache:"no-store"});if(qres.ok){const q=await qres.json();if(Number.isFinite(Number(q.mid))){quotePrice=Number(q.mid);quoteLabel=`سعر BiQuote · ${q.stale?"آخر سعر قديم":"مباشر"} · ${q.source||""}`;quoteNote=q.stale?"تنبيه: آخر سعر قديم/السوق قد يكون مغلقاً.":"السعر اللحظي تم تحديثه.";}}}catch(_){quoteNote="تعذر تحديث السعر اللحظي؛ التحليل مبني على آخر شمعة مغلقة.";}
+  status.textContent=`تم تحميل الشموع المغلقة: H4 ${data.h4.length} · M15 ${data.m15.length} · M5 ${data.m5.length}. ${quoteNote}`;
+  $("dataInfo").textContent=`المصدر: BiQuote API · آخر شمعة M5: ${data.m5.at(-1).time||"غير معروف"} · التوقيت UTC`;
+  analyze();
+  if(quotePrice!==null){$("price").textContent=quotePrice.toFixed(2);$("priceNote").textContent=quoteLabel;}
+ }catch(e){status.textContent="فشل تحميل البيانات: "+e.message+". تأكد من الاتصال أو جرّب لاحقاً.";$("dataInfo").textContent="لم يكتمل تحميل البيانات؛ لا توجد إشارة صالحة.";}
+ finally{btn.disabled=false;btn.textContent="تحديث بيانات XAUUSD والتحليل";}
+}
+$("liveLoad").addEventListener("click",loadLive);
+$("reset").addEventListener("click",()=>{data={h4:null,m15:null,m5:null};["h4","m15","m5"].forEach(id=>{$(id).value="";$(id).parentElement.style.borderColor="#49617f";$(id).parentElement.querySelector("label").textContent="ملف شموع "+id.toUpperCase()+" بصيغة CSV"});$("signal").textContent="WAIT";$("signal").className="signalword wait";$("entry").textContent=$("sl").textContent=$("tp").textContent="—";$("confidence").textContent="0 / 7 شروط";$("bias").textContent="غير محدد";$("liq").textContent="غير محددة";$("setup").textContent="في الانتظار";$("price").textContent="—";$("liveStatus").textContent="مازال ما تحملاتش البيانات المباشرة.";$("dataInfo").textContent="مصدر البيانات: — · آخر تحديث: —";$("checklist").querySelectorAll(".status").forEach(x=>{x.className="status";x.textContent="WAITING"})});
+</script>
+
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const PUSH_KEY = 'BPrY5OFuIxEPfV3mAyFmKPYtWY7IFiabWYzdf9_CqoVO2qTNq45YZYAJWvwqn9OpLXtmhlq_H8SfcqMeC-g86tE';
+ let localTimer = null;
+ function b64urlToBytes(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64); return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+ }
+ async function registerWorker() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('المتصفح لا يدعم Push Notifications');
+  return await navigator.serviceWorker.register('/sw.js');
+ }
+ async function syncExistingSubscription() {
+  if (!('serviceWorker' in navigator) || !('Notification' in window) || Notification.permission !== 'granted') return false;
+  const reg = await registerWorker();
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) return false;
+  const res = await fetch('/.netlify/functions/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(sub) });
+  if (!res.ok) throw new Error('تعذر تسجيل الهاتف في خادم الإشعارات');
+  localStorage.setItem('goldPushEnabled','1');
+  return true;
+ }
+ function updateToggleUI() {
+  const saved = localStorage.getItem('goldPushEnabled') === '1';
+  const permission = ('Notification' in window) ? Notification.permission : 'unsupported';
+  const pushOn = saved && permission === 'granted';
+  const monitorOn = localStorage.getItem('goldLocalMonitor') === '1';
+  $('enablePush').textContent = 'الإشعارات: ' + (pushOn ? 'ON' : 'OFF');
+  $('enablePush').setAttribute('aria-pressed', String(pushOn));
+  $('enablePush').className = 'btn' + (pushOn ? '' : ' secondary');
+  $('notificationState').textContent = permission === 'unsupported' ? 'المتصفح لا يدعم الإشعارات' :
+   permission === 'denied' ? 'مرفوضة من إعدادات الهاتف/المتصفح' :
+   pushOn ? 'الإذن مسموح والاشتراك محفوظ على الهاتف' : 'غير مفعّلة أو لم يُسمح بالإذن';
+  $('localMonitor').textContent = 'المراقبة: ' + (monitorOn ? 'ON' : 'OFF');
+  $('localMonitor').setAttribute('aria-pressed', String(monitorOn));
+  $('monitorState').textContent = monitorOn ? 'تعمل داخل الصفحة فقط ما دام التطبيق مفتوحاً' : 'متوقفة';
+ }
+ async function enablePush() {
+  const status = $('pushStatus');
+  try {
+   if (!('Notification' in window)) throw new Error('هذا المتصفح لا يدعم الإشعارات');
+   if (localStorage.getItem('goldPushEnabled') === '1' && Notification.permission === 'granted') {
+    const reg = await registerWorker();
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+    localStorage.removeItem('goldPushEnabled');
+    status.textContent = 'تم إيقاف اشتراك الإشعارات على هذا الهاتف.';
+   } else {
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') throw new Error('خاصك تسمح بالإشعارات من إعدادات المتصفح والهاتف');
+    const reg = await registerWorker();
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:b64urlToBytes(PUSH_KEY) });
+    const res = await fetch('/.netlify/functions/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(sub) });
+    if (!res.ok) throw new Error('الخادم ما قبلش تسجيل الإشعارات. خاص Netlify Functions تكون منشورة.');
+    localStorage.setItem('goldPushEnabled','1');
+    status.textContent = 'الإذن مسموح والاشتراك تسجل. Push خارج التطبيق يتطلب Netlify Functions والجدولة.';
+   }
+  } catch (e) { status.textContent = 'تعذر تغيير الحالة: ' + e.message; }
+  updateToggleUI();
+ }
+ function startLocalMonitor() {
+  if (localTimer) clearInterval(localTimer);
+  localStorage.setItem('goldLocalMonitor','1');
+  if (typeof loadLive === 'function') loadLive();
+  localTimer = setInterval(() => { if (document.visibilityState === 'visible' && typeof loadLive === 'function') loadLive(); }, 60000);
+  updateToggleUI();
+  $('pushStatus').textContent = 'المراقبة داخل الصفحة ON: كتحدّث التحليل كل دقيقة ما دام التطبيق مفتوحاً.';
+ }
+ function stopLocalMonitor() {
+  if (localTimer) clearInterval(localTimer);
+  localTimer = null;
+  localStorage.removeItem('goldLocalMonitor');
+  updateToggleUI();
+  $('pushStatus').textContent = 'المراقبة داخل الصفحة OFF وتوقفت.';
+ }
+ $('enablePush').addEventListener('click', enablePush);
+ $('localMonitor').addEventListener('click', () => {
+  if (localStorage.getItem('goldLocalMonitor') === '1') stopLocalMonitor();
+  else startLocalMonitor();
+ });
+ window.addEventListener('load', async () => {
+  if ('serviceWorker' in navigator) { try { await registerWorker(); } catch (_) {} }
+  if (localStorage.getItem('goldPushEnabled') === '1' && 'Notification' in window && Notification.permission === 'granted') {
+   try {
+    const ok = await syncExistingSubscription();
+    if (ok) $('pushStatus').textContent = 'تم استرجاع اشتراك الإشعارات تلقائياً.';
+    else { localStorage.removeItem('goldPushEnabled'); $('pushStatus').textContent = 'ما لقيناش اشتراك Push محفوظ؛ الحالة OFF.'; }
+   } catch(e) { $('pushStatus').textContent = 'تعذر استرجاع الاشتراك: ' + e.message; }
+  } else if ('Notification' in window && Notification.permission !== 'granted') {
+   localStorage.removeItem('goldPushEnabled');
+  }
+  if (localStorage.getItem('goldLocalMonitor') === '1') {
+   localTimer = setInterval(() => { if (document.visibilityState === 'visible' && typeof loadLive === 'function') loadLive(); }, 60000);
+   if (typeof loadLive === 'function') loadLive();
+  }
+  updateToggleUI();
+ });
+ document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && localStorage.getItem('goldLocalMonitor') === '1' && !localTimer) {
+   localTimer = setInterval(() => { if (document.visibilityState === 'visible' && typeof loadLive === 'function') loadLive(); }, 60000);
+   if (typeof loadLive === 'function') loadLive();
+  }
+ });
+})();
+</script>
+
+</body>
+</html>
