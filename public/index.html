@@ -39,13 +39,13 @@
 
   <aside class="card">
    <h2 class="section">قرار التحليل</h2>
-   <div class="signal"><div><div class="sub">CURRENT SIGNAL</div><div class="signalword wait" id="signal">WAIT</div></div><div class="score" id="confidence">0 / 7 شروط</div></div>
+   <div class="signal"><div><div class="sub">CURRENT SIGNAL</div><div class="signalword wait" id="signal">WAIT</div></div><div class="score" id="confidence">0 / 6 شروط</div></div>
    <div class="levels">
     <div class="level"><span>ENTRY</span><b id="entry">—</b></div>
     <div class="level"><span>STOP LOSS</span><b id="sl">—</b></div>
     <div class="level"><span>TAKE PROFIT</span><b id="tp">—</b></div>
    </div>
-   <div class="warning">نسخة تجريبية: لا تعتمد على الإشارة للتداول الحقيقي. لا تُرسل أوامر إلى FTMO أو MT5، ومصدر السعر قد يختلف عن وسيطك. اكتمال 7/7 لا يضمن نجاح الصفقة.</div>
+   <div class="warning">نسخة تجريبية: لا تعتمد على الإشارة للتداول الحقيقي. لا تُرسل أوامر إلى FTMO أو MT5، ومصدر السعر قد يختلف عن وسيطك. اكتمال 6/6 لا يضمن نجاح الصفقة.</div>
    <h2 class="section" style="margin-top:18px">ICT CHECKLIST</h2>
    <div class="steps" id="checklist">
     <div class="step"><span class="name">اتجاه H4</span><span class="status">WAITING</span></div>
@@ -231,7 +231,7 @@ async function loadLive(){
  finally{btn.disabled=false;btn.textContent="تحديث بيانات XAUUSD والتحليل";}
 }
 $("liveLoad").addEventListener("click",loadLive);
-$("reset").addEventListener("click",()=>{data={h4:null,m15:null,m5:null};["h4","m15","m5"].forEach(id=>{$(id).value="";$(id).parentElement.style.borderColor="#49617f";$(id).parentElement.querySelector("label").textContent="ملف شموع "+id.toUpperCase()+" بصيغة CSV"});$("signal").textContent="WAIT";$("signal").className="signalword wait";$("entry").textContent=$("sl").textContent=$("tp").textContent="—";$("confidence").textContent="0 / 7 شروط";$("bias").textContent="غير محدد";$("liq").textContent="غير محددة";$("setup").textContent="في الانتظار";$("price").textContent="—";$("liveStatus").textContent="مازال ما تحملاتش البيانات المباشرة.";$("dataInfo").textContent="مصدر البيانات: — · آخر تحديث: —";$("checklist").querySelectorAll(".status").forEach(x=>{x.className="status";x.textContent="WAITING"})});
+$("reset").addEventListener("click",()=>{data={h4:null,m15:null,m5:null};["h4","m15","m5"].forEach(id=>{$(id).value="";$(id).parentElement.style.borderColor="#49617f";$(id).parentElement.querySelector("label").textContent="ملف شموع "+id.toUpperCase()+" بصيغة CSV"});$("signal").textContent="WAIT";$("signal").className="signalword wait";$("entry").textContent=$("sl").textContent=$("tp").textContent="—";$("confidence").textContent="0 / 6 شروط";$("bias").textContent="غير محدد";$("liq").textContent="غير محددة";$("setup").textContent="في الانتظار";$("price").textContent="—";$("liveStatus").textContent="مازال ما تحملاتش البيانات المباشرة.";$("dataInfo").textContent="مصدر البيانات: — · آخر تحديث: —";$("checklist").querySelectorAll(".status").forEach(x=>{x.className="status";x.textContent="WAITING"})});
 </script>
 
 <script>
