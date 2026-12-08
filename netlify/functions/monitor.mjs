@@ -52,10 +52,10 @@ function analyze(H, M, C) {
   if (cisd) for (let i = Math.max(2, cisdIndex + 2); i < C.length; i++) {
     if (C[i].high < C[i - 2].low) fvg = { low: C[i].high, high: C[i - 2].low, index: i };
   }
-  const aligned = !!(sweep?.side === 'bear' && bear4);
-  const score = [bear4, !!refHigh, !!(sweep?.side === 'bear'), retest, cisd, !!fvg].filter(Boolean).length;
+  // H4 is context only; it must not block a valid bearish M5 setup.
+  const score = [!!refHigh, !!(sweep?.side === 'bear'), retest, cisd, !!fvg].filter(Boolean).length;
   let side = 'WAIT', entry = null, sl = null, tp = null;
-  if (score === 6 && aligned && sweep && fvg) {
+  if (score === 5 && sweep?.side === 'bear' && fvg) {
     side = 'SELL'; entry = last.close;
     sl = Math.max(sweep.extreme, ...C.slice(sweep.i).map(x => x.high)) + 0.10;
     const valid = sl > entry;
