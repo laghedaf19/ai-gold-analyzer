@@ -87,8 +87,8 @@
   <section class="card">
    <h2 class="section">منهجية التحليل</h2>
    <p class="note"><b style="color:#f2c66d">H4 — الاتجاه:</b> يقدّر اتجاه السوق من آخر القمم والقيعان المحورية.</p>
-   <p class="note"><b style="color:#f2c66d">M15 — السيولة:</b> يحدد القمم والقيعان القريبة كمناطق محتملة لتجمع أوامر الوقف.</p>
-   <p class="note"><b style="color:#f2c66d">M5 — التنفيذ:</b> يبحث عن اختراق قمة/قاع سابق ثم إغلاق رجوعي، وبعده كسر هيكل، وفجوة سعرية، وتأكيد إغلاق.</p>
+   <p class="note"><b style="color:#f2c66d">M15 — السيولة:</b> يحدد القمة السابقة كمستوى للسيولة.</p>
+   <p class="note"><b style="color:#f2c66d">M5 — التنفيذ:</b> يبحث فقط عن سحب القمة السابقة بذيل وإغلاق تحتها، ثم إعادة الاختبار وCISD هابط وFVG هابط.</p>
    <p class="note">التحليل آلي وتقريبي وليس ذكاءً اصطناعياً أو ضماناً للنتيجة. قواعد CISD وMSS هنا تعريفات برمجية مبسطة وتحتاج اختباراً بصرياً ومقارنة مع وسيطك.</p>
   </section>
  </div>
@@ -135,13 +135,11 @@ function analyze(){
  }
  if(bull4)bias="صاعد"; else if(bear4)bias="هابط";
  // Liquidity is detected independently of H4 bias. Use the latest confirmed M15 swing.
- const refHigh=p15.highs.at(-1),refLow=p15.lows.at(-1);
- const targetHigh=!!refHigh,targetLow=!!refLow;
+ const refHigh=p15.highs.at(-1);
  // Scan a wider recent window of CLOSED M5 candles; sweep = wick through level + close back across it.
  let sweep=null;
  const scanStart=Math.max(2,C.length-49);
  for(let i=scanStart;i<C.length;i++){
-  if(refLow&&C[i].low<refLow.p&&C[i].close>refLow.p) sweep={side:"bull",i,level:refLow.p,extreme:C[i].low};
   if(refHigh&&C[i].high>refHigh.p&&C[i].close<refHigh.p) sweep={side:"bear",i,level:refHigh.p,extreme:C[i].high};
  }
  // Retest means price returns to the swept M15 level after the sweep and rejects it.
@@ -149,7 +147,7 @@ function analyze(){
  if(sweep){
   for(let i=sweep.i+1;i<C.length;i++){
    const touched=sweep.side==="bull"?C[i].low<=sweep.level&&C[i].high>=sweep.level:C[i].high>=sweep.level&&C[i].low<=sweep.level;
-   const rejected=sweep.side==="bull"?C[i].close>sweep.level:C[i].close<sweep.level;
+   const rejected=C[i].close<sweep.level;
    if(touched&&rejected){retest=true;retestIndex=i;break;}
   }
  }
@@ -158,11 +156,11 @@ function analyze(){
  if(retest){
   for(let i=retestIndex+1;i<C.length;i++){
    for(let j=i-1;j>retestIndex;j--){
-    const opposing=sweep.side==="bull"?C[j].close<C[j].open:C[j].close>C[j].open;
+    const opposing=C[j].close>C[j].open;
     if(opposing){cisdLevel=C[j].open;break;}
    }
    if(cisdLevel!==null){
-    const crossed=sweep.side==="bull"?C[i].close>cisdLevel:C[i].close<cisdLevel;
+    const crossed=C[i].close<cisdLevel;
     if(crossed){cisd=true;cisdIndex=i;break;}
     cisdLevel=null;
    }
@@ -172,12 +170,11 @@ function analyze(){
  let fvg=null;
  if(cisd){
   for(let i=Math.max(2,cisdIndex+2);i<C.length;i++){
-   if(sweep.side==="bull"&&C[i].low>C[i-2].high) fvg={side:"bull",low:C[i-2].high,high:C[i].low,index:i};
-   if(sweep.side==="bear"&&C[i].high<C[i-2].low) fvg={side:"bear",low:C[i].high,high:C[i-2].low,index:i};
+   if(C[i].high<C[i-2].low) fvg={side:"bear",low:C[i].high,high:C[i-2].low,index:i};
   }
  }
- const biasAligned=!!((sweep?.side==="bull"&&bull4)||(sweep?.side==="bear"&&bear4));
- const checks=[!!(bull4||bear4),!!(sweep&&(sweep.side==="bull"?targetLow:targetHigh)),!!sweep,retest,cisd,!!fvg];
+ const biasAligned=!!(sweep?.side==="bear"&&bear4);
+ const checks=[bear4,!!refHigh,!!(sweep?.side==="bear"),retest,cisd,!!fvg];
  const score=checks.filter(Boolean).length;
  let side="WAIT",entry=null,sl=null,tp=null;
  // Do not issue a trade while H4 is neutral or points against the M5 setup.
@@ -191,16 +188,16 @@ function analyze(){
   else{side="WAIT";entry=sl=tp=null;}
  }
  $("bias").textContent=bias;
- $("liq").textContent=refHigh&&refLow?"قمم وقيعان محورية": "بيانات غير كافية";
- $("setup").textContent=!sweep?"لا يوجد سحب مؤكد":sweep.side==="bull"?"سحب أسفل القاع السابق ثم رجوع":"سحب أعلى القمة السابقة ثم رجوع";
+ $("liq").textContent=refHigh?"القمة السابقة مستهدفة":"لا توجد قمة محورية واضحة";
+ $("setup").textContent=!sweep?"في انتظار سحب القمة السابقة":"سحب أعلى القمة السابقة ثم رجوع";
  $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
  $("confidence").textContent=score+" / 6 شروط";
  $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
  $("price").textContent=last.close.toFixed(2);$("priceNote").textContent="آخر إغلاق M5 · السعر اللحظي يظهر بعد التحميل";
  const items=[
-  ["اتجاه H4",!!(bull4||bear4),bull4?"اتجاه صاعد":bear4?"اتجاه هابط":"هيكل غير واضح أو محايد"],
-  ["سيولة M15",!!(refHigh&&refLow),sweep?.side==="bull"?"القاع السابق مستهدف":sweep?.side==="bear"?"القمة السابقة مستهدفة":"تم تحديد القمم والقيعان السابقة"],
-  ["سحب السيولة M5",!!sweep,sweep?(sweep.side==="bull"?"ذيل تحت القاع وإغلاق فوقه":"ذيل فوق القمة وإغلاق تحتها"):"لم يظهر اختراق بالذيل ثم إغلاق عكسي"],
+  ["اتجاه H4",bear4,bear4?"اتجاه هابط":"هيكل غير هابط أو محايد"],
+  ["سيولة M15",!!refHigh,"القمة السابقة مستهدفة"],
+  ["سحب سيولة القمة M5",!!sweep,sweep?"ذيل فوق القمة وإغلاق تحتها":"لم يظهر اختراق القمة بالذيل ثم إغلاق تحتها"],
   ["إعادة اختبار منطقة السيولة",retest,retest?"رجوع للمستوى بعد السحب مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
   ["تأكيد CISD",cisd,cisd?"إغلاق تجاوز افتتاح آخر شمعة معاكسة":"ما تأكدش الإغلاق فوق/تحت افتتاح آخر شمعة معاكسة"],
   ["FVG بعد CISD",!!fvg,fvg?(fvg.side==="bull"?"فجوة صاعدة بعد CISD":"فجوة هابطة بعد CISD"):"ما ظهرتش فجوة بعد CISD"]
