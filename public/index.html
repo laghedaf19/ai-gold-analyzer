@@ -39,7 +39,7 @@
 
   <aside class="card">
    <h2 class="section">قرار التحليل</h2>
-   <div class="signal"><div><div class="sub">CURRENT SIGNAL</div><div class="signalword wait" id="signal">WAIT</div></div><div class="score" id="confidence">0 / 6 شروط</div></div>
+   <div class="signal"><div><div class="sub">CURRENT SIGNAL</div><div class="signalword wait" id="signal">WAIT</div></div><div class="score" id="confidence">0 / 5 شروط</div></div>
    <div class="levels">
     <div class="level"><span>ENTRY</span><b id="entry">—</b></div>
     <div class="level"><span>STOP LOSS</span><b id="sl">—</b></div>
@@ -86,7 +86,7 @@
   </section>
   <section class="card">
    <h2 class="section">منهجية التحليل</h2>
-   <p class="note"><b style="color:#f2c66d">H4 — الاتجاه:</b> يقدّر اتجاه السوق من آخر القمم والقيعان المحورية.</p>
+   <p class="note"><b style="color:#f2c66d">H4 — السياق:</b> يعرض اتجاه السوق للمعلومة فقط، ولا يمنع إشارة M5.</p>
    <p class="note"><b style="color:#f2c66d">M15 — السيولة:</b> يحدد القمة السابقة كمستوى للسيولة.</p>
    <p class="note"><b style="color:#f2c66d">M5 — التنفيذ:</b> يبحث فقط عن سحب القمة السابقة بذيل وإغلاق تحتها، ثم إعادة الاختبار وCISD هابط وFVG هابط.</p>
    <p class="note">التحليل آلي وتقريبي وليس ذكاءً اصطناعياً أو ضماناً للنتيجة. قواعد CISD وMSS هنا تعريفات برمجية مبسطة وتحتاج اختباراً بصرياً ومقارنة مع وسيطك.</p>
@@ -174,11 +174,11 @@ function analyze(){
   }
  }
  const biasAligned=!!(sweep?.side==="bear"&&bear4);
- const checks=[bear4,!!refHigh,!!(sweep?.side==="bear"),retest,cisd,!!fvg];
+ const checks=[!!refHigh,!!(sweep?.side==="bear"),retest,cisd,!!fvg];
  const score=checks.filter(Boolean).length;
  let side="WAIT",entry=null,sl=null,tp=null;
- // Do not issue a trade while H4 is neutral or points against the M5 setup.
- const confirmed=score===6&&biasAligned&&sweep&&fvg;
+ // H4 is context only; neutral or bullish H4 does not block this bearish M5 setup.
+ const confirmed=score===5&&sweep?.side==="bear"&&fvg;
  if(confirmed){
   side=sweep.side==="bull"?"BUY":"SELL";entry=last.close;
   sl=sweep.side==="bull"?Math.min(sweep.extreme,...C.slice(sweep.i).map(x=>x.low))-0.10:Math.max(sweep.extreme,...C.slice(sweep.i).map(x=>x.high))+0.10;
@@ -195,15 +195,14 @@ function analyze(){
  $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
  $("price").textContent=last.close.toFixed(2);$("priceNote").textContent="آخر إغلاق M5 · السعر اللحظي يظهر بعد التحميل";
  const items=[
-  ["اتجاه H4",bear4,bear4?"اتجاه هابط":"هيكل غير هابط أو محايد"],
+  ["H4 · سياق فقط",true,"الاتجاه: "+bias+" · لا يمنع الإشارة"],
   ["سيولة M15",!!refHigh,"القمة السابقة مستهدفة"],
   ["سحب سيولة القمة M5",!!sweep,sweep?"ذيل فوق القمة وإغلاق تحتها":"لم يظهر اختراق القمة بالذيل ثم إغلاق تحتها"],
   ["إعادة اختبار منطقة السيولة",retest,retest?"رجوع للمستوى بعد السحب مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
   ["تأكيد CISD",cisd,cisd?"إغلاق تجاوز افتتاح آخر شمعة معاكسة":"ما تأكدش الإغلاق فوق/تحت افتتاح آخر شمعة معاكسة"],
   ["FVG بعد CISD",!!fvg,fvg?(fvg.side==="bull"?"فجوة صاعدة بعد CISD":"فجوة هابطة بعد CISD"):"ما ظهرتش فجوة بعد CISD"]
  ];
- $("checklist").innerHTML=items.map(([n,ok,detail])=>`<div class="step"><span class="name">${n} · ${detail}</span><span class="status ${ok?"ok":"no"}">${ok?"FOUND":"NOT FOUND"}</span></div>`).join("");
- if(confirmed&&!biasAligned){$("priceNote").textContent="الإعداد مكتمل لكن اتجاه H4 غير موافق؛ لا توجد صفقة.";}
+ $("checklist").innerHTML=items.map(([n,ok,detail],i)=>`<div class="step"><span class="name">${n} · ${detail}</span><span class="status ${i===0?"info":ok?"ok":"no"}">${i===0?"CONTEXT":ok?"FOUND":"NOT FOUND"}</span></div>`).join("");
 }
 ["h4","m15","m5"].forEach(id=>$(id).addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{data[id]=parseCSV(await f.text());e.target.parentElement.style.borderColor="#35c58b";e.target.parentElement.querySelector("label").textContent=f.name+" ✓"}catch(err){alert(err.message);data[id]=null}}));
 $("analyze").addEventListener("click",analyze);
@@ -231,7 +230,7 @@ async function loadLive(){
  finally{btn.disabled=false;btn.textContent="تحديث بيانات XAUUSD والتحليل";}
 }
 $("liveLoad").addEventListener("click",loadLive);
-$("reset").addEventListener("click",()=>{data={h4:null,m15:null,m5:null};["h4","m15","m5"].forEach(id=>{$(id).value="";$(id).parentElement.style.borderColor="#49617f";$(id).parentElement.querySelector("label").textContent="ملف شموع "+id.toUpperCase()+" بصيغة CSV"});$("signal").textContent="WAIT";$("signal").className="signalword wait";$("entry").textContent=$("sl").textContent=$("tp").textContent="—";$("confidence").textContent="0 / 6 شروط";$("bias").textContent="غير محدد";$("liq").textContent="غير محددة";$("setup").textContent="في الانتظار";$("price").textContent="—";$("liveStatus").textContent="مازال ما تحملاتش البيانات المباشرة.";$("dataInfo").textContent="مصدر البيانات: — · آخر تحديث: —";$("checklist").querySelectorAll(".status").forEach(x=>{x.className="status";x.textContent="WAITING"})});
+$("reset").addEventListener("click",()=>{data={h4:null,m15:null,m5:null};["h4","m15","m5"].forEach(id=>{$(id).value="";$(id).parentElement.style.borderColor="#49617f";$(id).parentElement.querySelector("label").textContent="ملف شموع "+id.toUpperCase()+" بصيغة CSV"});$("signal").textContent="WAIT";$("signal").className="signalword wait";$("entry").textContent=$("sl").textContent=$("tp").textContent="—";$("confidence").textContent="0 / 5 شروط";$("bias").textContent="غير محدد";$("liq").textContent="غير محددة";$("setup").textContent="في الانتظار";$("price").textContent="—";$("liveStatus").textContent="مازال ما تحملاتش البيانات المباشرة.";$("dataInfo").textContent="مصدر البيانات: — · آخر تحديث: —";$("checklist").querySelectorAll(".status").forEach(x=>{x.className="status";x.textContent="WAITING"})});
 </script>
 
 <script>
