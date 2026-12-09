@@ -169,6 +169,20 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 .empty-history{padding:16px;text-align:center;color:var(--muted);border:1px dashed #405875;border-radius:12px;font-size:12px}
 @media(max-width:500px){.session-grid{gap:6px}.session-tile{padding:9px 7px}.session-tile b{font-size:12px}.session-tile small{font-size:9px}.history-row{padding:10px}}
 
+.rr-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rr-fields label{display:grid;gap:6px;color:var(--muted);font-size:11px;font-weight:750}
+.rr-fields label:first-child{grid-column:1/-1}
+.rr-fields input,.rr-fields select{width:100%;min-height:44px;border-radius:11px;border:1px solid #3a5271;background:#091525;color:#f4f7fc;padding:10px;font:inherit;font-size:14px;direction:ltr}
+.rr-summary,.rr-targets{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.rr-summary>div,.rr-target{border:1px solid #304660;border-radius:12px;background:#0b1728;padding:11px}
+.rr-summary small,.rr-target small{display:block;color:var(--muted);font-size:10px}
+.rr-summary b,.rr-target b{display:block;margin-top:5px;font-size:16px;direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+.rr-targets{grid-template-columns:repeat(3,1fr)}
+.rr-target{text-align:center;padding:11px 7px}
+.rr-target b{text-align:center;font-size:13px}
+.rr-target.main{border-color:#c99b4b;background:linear-gradient(145deg,#332719,#151f2c)}
+#rrMessage{min-height:34px}
+@media(max-width:420px){.rr-fields{grid-template-columns:1fr}.rr-fields label:first-child{grid-column:auto}.rr-targets{gap:6px}.rr-target{padding:9px 4px}.rr-target b{font-size:12px}}
 </style>
 </head>
 <body>
@@ -257,21 +271,20 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
    <button class="btn" id="liveLoad">تحميل بيانات XAUUSD وتحليلها مباشرة</button>
    <div id="liveStatus" class="hint" role="status">مازال ما تحملاتش البيانات المباشرة.</div>
    <div id="dataInfo" class="hint">مصدر البيانات: — · آخر تحديث: —</div>
-   <div class="upload" style="margin-top:12px">
-   <h2 class="section">أو إدخال ملفات CSV يدوياً</h2>
-   <div class="upload"><label for="h4">ملف شموع H4 بصيغة CSV</label><input id="h4" type="file" accept=".csv,text/csv"></div>
-   <div class="upload" style="margin-top:9px"><label for="m15">ملف شموع M15 بصيغة CSV</label><input id="m15" type="file" accept=".csv,text/csv"></div>
-   <div class="upload" style="margin-top:9px"><label for="m5">ملف شموع M5 بصيغة CSV</label><input id="m5" type="file" accept=".csv,text/csv"></div>
-   <button class="btn" id="analyze">حلّل بيانات الذهب</button>
-   <button class="btn secondary" id="reset">إعادة ضبط التحليل</button>
-   <p class="hint">صدّر بيانات OHLC من منصتك بصيغة CSV. الأعمدة المطلوبة: time, open, high, low, close. خاص يكون الملف مرتب من الأقدم إلى الأحدث. تقدر تكون أسماء الأعمدة بحروف كبيرة أو صغيرة.</p>
   </section>
-  <section class="card">
-   <h2 class="section">منهجية التحليل</h2>
-   <p class="note"><b style="color:#f2c66d">H4 — السياق:</b> يحدد اتجاه السوق؛ توافقه يقوي الإشارة، وتعارضه يمنع تصنيف SELL كإشارة دخول.</p>
-   <p class="note"><b style="color:#f2c66d">M15 — السيولة:</b> يحدد القمة السابقة كمستوى للسيولة.</p>
-   <p class="note"><b style="color:#f2c66d">M5 — التنفيذ:</b> يبحث فقط عن سحب القمة السابقة بذيل وإغلاق تحتها، ثم إعادة الاختبار وCISD هابط وFVG هابط.</p>
-   <p class="note">التحليل آلي وتقريبي وليس ذكاءً اصطناعياً أو ضماناً للنتيجة. قواعد CISD وMSS هنا تعريفات برمجية مبسطة وتحتاج اختباراً بصرياً ومقارنة مع وسيطك.</p>
+  <section class="card" id="rrPanel">
+   <h2 class="section">حاسبة إدارة الصفقة - 2RR</h2>
+   <p class="hint">دخل سعر الدخول ووقف الخسارة وغادي نحسبو لك الأهداف تلقائياً.</p>
+   <div class="rr-fields">
+    <label>نوع الصفقة<select id="rrSide"><option value="BUY">BUY - شراء</option><option value="SELL">SELL - بيع</option></select></label>
+    <label>سعر الدخول<input id="rrEntry" type="number" inputmode="decimal" step="0.01" placeholder="3676.25"></label>
+    <label>وقف الخسارة SL<input id="rrStop" type="number" inputmode="decimal" step="0.01" placeholder="3672.25"></label>
+   </div>
+   <div class="rr-summary"><div><small>المخاطرة السعرية</small><b id="rrRisk">-</b></div><div><small>المسافة حتى 2RR</small><b id="rrDistance">-</b></div></div>
+   <div class="rr-targets"><div class="rr-target"><small>TP1 - 1RR</small><b id="rrTp1">-</b></div><div class="rr-target main"><small>TP2 - 2RR</small><b id="rrTp2">-</b></div><div class="rr-target"><small>TP3 - 3RR</small><b id="rrTp3">-</b></div></div>
+   <div class="hint" id="rrMessage" role="status">اختار BUY أو SELL ودخل الدخول وSL.</div>
+   <button class="btn secondary" id="rrReset" type="button">مسح الحاسبة</button>
+   <p class="hint">الحاسبة كتحدد الأهداف حسب فرق السعر فقط. الربح بالدولار واللوت كيتبدل حسب مواصفات وسيطك.</p>
   </section>
  </div>
  <div class="footer">AI GOLD ANALYZER · Prototype v0.3 · BiQuote OHLC + live tick · إشارات تعليمية فقط</div>
@@ -279,7 +292,7 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 <nav class="app-nav" aria-label="التنقل الرئيسي">
  <a href="#marketPanel"><span>◈</span>السوق</a>
  <a href="#signalPanel"><span>◎</span>الإشارة</a>
- <a href="#dataPanel"><span>↻</span>التحليل</a>
+ <a href="#rrPanel"><span>⇄</span>حاسبة 2RR</a>
  <a href="#alertsPanel"><span>♧</span>التنبيهات</a>
 </nav>
 <script>
@@ -414,10 +427,22 @@ function analyze(){
  $("fvgLow").textContent=fvg?fvg.low.toFixed(2):"—";$("fvgHigh").textContent=fvg?fvg.high.toFixed(2):"—";
  saveConfirmedSignal(side,entry,sl,tp,last.time||last.close);
 }
+function calculateRR(){
+ const side=$("rrSide").value,entry=Number($("rrEntry").value),stop=Number($("rrStop").value);
+ ["rrRisk","rrDistance","rrTp1","rrTp2","rrTp3"].forEach(id=>$(id).textContent="-");
+ if($("rrEntry").value.trim()===""||$("rrStop").value.trim()===""){$("rrMessage").textContent="دخل سعر الدخول ووقف الخسارة.";return;}
+ if(!Number.isFinite(entry)||!Number.isFinite(stop)||entry<=0||stop<=0){$("rrMessage").textContent="دخل أسعار صحيحة أكبر من صفر.";return;}
+ const valid=side==="BUY"?stop<entry:stop>entry;
+ if(!valid){$("rrMessage").textContent=side==="BUY"?"فـ BUY خاص SL يكون تحت الدخول.":"فـ SELL خاص SL يكون فوق الدخول.";return;}
+ const risk=Math.abs(entry-stop);$("rrRisk").textContent=risk.toFixed(2);$("rrDistance").textContent=(risk*2).toFixed(2);
+ [1,2,3].forEach((r,i)=>{$("rrTp"+(i+1)).textContent=(side==="BUY"?entry+r*risk:entry-r*risk).toFixed(2);});
+ $("rrMessage").textContent="الحساب صحيح - "+side+" - الهدف الرئيسي TP2 عند 2RR.";
+}
+["rrSide","rrEntry","rrStop"].forEach(id=>$(id).addEventListener("input",calculateRR));
+$("rrReset").addEventListener("click",()=>{$("rrEntry").value="";$("rrStop").value="";calculateRR();});
 $("clearHistory").addEventListener("click",()=>{if(confirm("واش متأكد تمسح سجل الإشارات من هاد الهاتف؟")){localStorage.removeItem("goldSignalHistory");renderSignalHistory();}});
 updateSessionClocks();setInterval(updateSessionClocks,30000);renderSignalHistory();
-["h4","m15","m5"].forEach(id=>$(id).addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{data[id]=parseCSV(await f.text());e.target.parentElement.style.borderColor="#35c58b";e.target.parentElement.querySelector("label").textContent=f.name+" ✓"}catch(err){alert(err.message);data[id]=null}}));
-$("analyze").addEventListener("click",analyze);
+
 async function loadLive(){
  const btn=$("liveLoad"),status=$("liveStatus");btn.disabled=true;btn.textContent="جاري تحميل بيانات الذهب...";
  status.textContent="كنجيبو الشموع المغلقة من BiQuote...";
@@ -442,7 +467,7 @@ async function loadLive(){
  finally{btn.disabled=false;btn.textContent="تحديث بيانات XAUUSD والتحليل";}
 }
 $("liveLoad").addEventListener("click",loadLive);
-$("reset").addEventListener("click",()=>{data={h4:null,m15:null,m5:null};["h4","m15","m5"].forEach(id=>{$(id).value="";$(id).parentElement.style.borderColor="#49617f";$(id).parentElement.querySelector("label").textContent="ملف شموع "+id.toUpperCase()+" بصيغة CSV"});$("signal").textContent="WAIT";$("signal").className="signalword wait";$("entry").textContent=$("sl").textContent=$("tp").textContent="—";$("confidence").textContent="0 / 5 شروط";$("grade").textContent="NO TRADE";$("grade").style.color="#ff6878";$("bias").textContent="غير محدد";$("liq").textContent="غير محددة";$("setup").textContent="في الانتظار";$("price").textContent="—";$("liveStatus").textContent="مازال ما تحملاتش البيانات المباشرة.";$("dataInfo").textContent="مصدر البيانات: — · آخر تحديث: —";$("checklist").querySelectorAll(".status").forEach(x=>{x.className="status";x.textContent="WAITING"})});
+
 </script>
 
 <script>
