@@ -9,7 +9,6 @@ import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -71,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
         root.addView(title, titleParams);
 
         TextView slogan = new TextView(this);
-        slogan.setText("Trade with Precision.\\nThink with Intelligence.\\nMaster the Gold Market.");
+        slogan.setText("Trade with Precision.\nThink with Intelligence.\nMaster the Gold Market.");
         slogan.setTextColor(Color.WHITE);
         slogan.setTextSize(17);
         slogan.setGravity(Gravity.CENTER);
