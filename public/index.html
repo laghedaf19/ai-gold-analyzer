@@ -84,17 +84,87 @@ body{min-height:100vh;background:radial-gradient(ellipse at 82% 0%,rgba(197,145,
 @media(max-width:380px){.pill{max-width:112px;white-space:normal;text-align:center}.chartbox{height:245px}.levels{gap:6px}.level span{font-size:9px}.level b{font-size:11px}}
 
 @media(max-width:820px){.wrap{padding:12px}.grid,.two{grid-template-columns:1fr}.chartbox{height:310px}.top{align-items:flex-start}.pill{font-size:10px}.metrics{gap:6px}.metric{padding:9px}.price{font-size:26px}}
+
+/* Dashboard redesign v2 — clearer mobile hierarchy and navigation */
+:root{--bg:#070c15;--panel:#101b2d;--line:#2b405d;--gold:#f3c66f}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b55,transparent 42%),linear-gradient(180deg,#070c15 0%,#0b1728 58%,#070c15 100%)}
+.wrap{max-width:1120px;padding:18px 18px 24px}
+.top{position:relative;overflow:hidden;padding:17px 19px;border:1px solid #6c542d;border-radius:20px;background:linear-gradient(105deg,#302516 0%,#17243a 44%,#101a2b 100%);box-shadow:0 14px 38px #0006}
+.top:after{content:"";position:absolute;inset:auto 0 0;height:2px;background:linear-gradient(90deg,transparent,#f4c76e,transparent)}
+.logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(145deg,#fff0bf,#e0ad51 58%,#8d5b1c);box-shadow:0 0 26px #e0ad5140}
+.brand h1{font-size:20px;font-weight:900}
+.brand p{font-size:10px;letter-spacing:1.4px}
+.pill{border-color:#5a704e;background:#142b25;color:#8be5b7}
+.grid{gap:18px}
+.card{border-radius:22px;padding:19px;background:linear-gradient(145deg,#14243a 0%,#0d192b 72%);border:1px solid #304661;box-shadow:0 16px 38px #0005,inset 0 1px #ffffff0a}
+.market-panel{border-top:2px solid #d8aa55}
+.signal-panel{border-top:2px solid #e5bd6d}
+.section{font-size:15px;font-weight:850;margin-bottom:15px}
+.market{padding:2px 2px 8px}
+.price{font-size:38px;font-weight:900;letter-spacing:-.7px}
+.goldtag{padding:9px 12px;border:1px solid #72572f;border-radius:12px;background:#382a18;font-weight:850}
+.chartbox{height:390px;border-radius:17px;border:1px solid #354d6b;background:#050b13}
+.metrics{gap:11px}
+.metric{min-height:82px;display:flex;flex-direction:column;justify-content:center;border-radius:15px;padding:13px;background:linear-gradient(145deg,#192c45,#0c192b);border:1px solid #344c69}
+.metric strong{font-size:15px}
+.signal{min-height:96px;padding:15px 16px;border-radius:17px;border:1px solid #354d6a;background:linear-gradient(115deg,#0a1525,#1a2b43)}
+.signalword{font-size:34px;font-weight:950}
+#grade{font-size:14px!important}
+.levels{gap:10px}
+.level{min-height:84px;display:flex;flex-direction:column;justify-content:center;border-radius:15px;padding:13px 11px;background:#091525}
+.level span{font-size:10px;font-weight:800;letter-spacing:1px}
+.level b{font-size:15px;font-weight:900}
+.warning{margin-top:16px;padding:13px 15px;border-radius:14px;font-size:12px}
+.steps{gap:10px}
+.step{min-height:58px;padding:12px 14px;border-radius:14px;background:linear-gradient(100deg,#0b1728,#13243a);border-color:#304660}
+.step .name{font-size:12px;font-weight:650}
+.two{gap:17px}
+.alerts-panel{border-top:2px solid #5b8a72}
+.data-panel{border-top:2px solid #6c8db5}
+.btn{min-height:49px;font-size:14px;font-weight:900}
+.app-nav{position:fixed;z-index:50;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:8px;padding:10px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(180deg,#0b1524ed,#07101df7);border-top:1px solid #34465e;backdrop-filter:blur(16px)}
+.app-nav a{flex:1;max-width:190px;display:flex;align-items:center;justify-content:center;gap:7px;min-height:43px;border:1px solid #2a3c55;border-radius:13px;color:#c8d5e6;text-decoration:none;font-size:12px;font-weight:800;background:#142238}
+.app-nav a span{font-size:16px;color:#f1c66f}
+.app-nav a:active{background:#49351b}
+.footer{padding-bottom:12px}
+@media(max-width:820px){
+ body{padding-bottom:82px}
+ .wrap{padding:10px 10px 18px}
+ .top{padding:13px 14px;margin-bottom:13px;border-radius:17px}
+ .brand h1{font-size:16px}.brand p{font-size:8px}
+ .logo{width:43px;height:43px}
+ .grid{display:flex;flex-direction:column;gap:12px}
+ .market-panel{order:2;width:100%}
+ .signal-panel{order:1;width:100%}
+ .card{padding:14px;border-radius:17px}
+ .price{font-size:31px}
+ .chartbox{height:285px}
+ .metrics{gap:7px}
+ .metric{min-height:76px;padding:9px 7px}
+ .metric strong{font-size:12px}
+ .signal{min-height:86px;padding:12px}
+ .signalword{font-size:30px}
+ .level{min-height:77px;padding:10px 7px}
+ .level b{font-size:13px}
+ .two{grid-template-columns:1fr;gap:12px}
+ .app-nav{gap:6px;padding-top:8px}
+ .app-nav a{gap:4px;min-height:42px;font-size:10px;border-radius:11px}
+ .app-nav a span{font-size:14px}
+}
+@media(max-width:360px){.app-nav a{font-size:9px}.app-nav a span{display:none}.levels{gap:6px}}
+
 </style>
 </head>
 <body>
 <div class="wrap">
- <header class="top">
+ <header class="top" id="home">
   <div class="brand"><div class="logo">Au</div><div><h1>AI GOLD ANALYZER</h1><p>ICT MULTI-TIMEFRAME • XAUUSD</p></div></div>
   <div class="pill">● ICT RULE ENGINE · v0.3</div>
  </header>
 
  <div class="grid">
-  <section class="card">
+  <section class="card market-panel" id="marketPanel">
    <div class="market">
     <div><div class="symbol">GOLD / U.S. DOLLAR</div><div class="price" id="price">—</div><div class="sub" id="priceNote">السعر المباشر من BiQuote · UTC</div></div>
     <div class="goldtag">XAUUSD <span style="color:#9aabc2">·</span> ICT</div>
@@ -109,7 +179,7 @@ body{min-height:100vh;background:radial-gradient(ellipse at 82% 0%,rgba(197,145,
    </div>
   </section>
 
-  <aside class="card">
+  <aside class="card signal-panel" id="signalPanel">
    <h2 class="section">قرار التحليل</h2>
    <div class="signal"><div><div class="sub">CURRENT SIGNAL</div><div class="signalword wait" id="signal">WAIT</div></div><div style="text-align:left"><div id="grade" style="font-size:13px;font-weight:900;color:#f3b95f">NO TRADE</div><div class="score" id="confidence">0 / 5 شروط</div></div></div>
    <div class="levels">
@@ -130,7 +200,7 @@ body{min-height:100vh;background:radial-gradient(ellipse at 82% 0%,rgba(197,145,
   </aside>
  </div>
 
- <section class="card" style="margin-top:14px">
+ <section class="card alerts-panel" id="alertsPanel" style="margin-top:14px">
   <h2 class="section">إشعارات الهاتف والمراقبة</h2>
   <p class="note">فعّل الإشعارات مرة واحدة. بعد ذلك يسجل الهاتف الاشتراك، والخادم يفحص شروط الذهب كل 5 دقائق ويرسل تنبيهاً عند ظهور إشارة مؤكدة، حتى إذا أغلقت التطبيق، بشرط بقاء إذن الإشعارات والاتصال بالإنترنت.</p>
   <div class="two" style="margin-top:10px">
@@ -141,7 +211,7 @@ body{min-height:100vh;background:radial-gradient(ellipse at 82% 0%,rgba(197,145,
  </section>
 
  <div class="two">
-  <section class="card">
+  <section class="card data-panel" id="dataPanel">
    <h2 class="section">بيانات الذهب المباشرة</h2>
    <p class="note">تقدر تجيب الشموع مباشرة من الإنترنت بلا CSV. خاص الاتصال بالإنترنت، والبيانات من مزود خارجي وقد تختلف شوية على سعر وسيطك.</p>
    <button class="btn" id="liveLoad">تحميل بيانات XAUUSD وتحليلها مباشرة</button>
@@ -166,6 +236,12 @@ body{min-height:100vh;background:radial-gradient(ellipse at 82% 0%,rgba(197,145,
  </div>
  <div class="footer">AI GOLD ANALYZER · Prototype v0.3 · BiQuote OHLC + live tick · إشارات تعليمية فقط</div>
 </div>
+<nav class="app-nav" aria-label="التنقل الرئيسي">
+ <a href="#marketPanel"><span>◈</span>السوق</a>
+ <a href="#signalPanel"><span>◎</span>الإشارة</a>
+ <a href="#dataPanel"><span>↻</span>التحليل</a>
+ <a href="#alertsPanel"><span>♧</span>التنبيهات</a>
+</nav>
 <script>
 const $=id=>document.getElementById(id);
 let data={h4:null,m15:null,m5:null};
