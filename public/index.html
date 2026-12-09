@@ -154,6 +154,21 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 }
 @media(max-width:360px){.app-nav a{font-size:9px}.app-nav a span{display:none}.levels{gap:6px}}
 
+
+/* Session monitor + local signal journal */
+.session-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.session-tile,.history-row{background:#0b1728;border:1px solid #2d425e;border-radius:13px;padding:12px}
+.session-tile b{display:block;font-size:15px;margin:5px 0;direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+.session-tile small,.history-row small{color:var(--muted);font-size:10px}
+.session-state{font-size:10px;font-weight:850;color:var(--muted)}
+.session-state.open{color:#72e2b2}.session-state.closed{color:#f2c66d}
+.history-list{display:grid;gap:8px}
+.history-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.history-side{font-weight:900;font-size:15px}.history-side.sell{color:var(--red)}.history-side.buy{color:var(--green)}
+.history-meta{text-align:left;direction:ltr;font-variant-numeric:tabular-nums;font-size:12px}
+.empty-history{padding:16px;text-align:center;color:var(--muted);border:1px dashed #405875;border-radius:12px;font-size:12px}
+@media(max-width:500px){.session-grid{gap:6px}.session-tile{padding:9px 7px}.session-tile b{font-size:12px}.session-tile small{font-size:9px}.history-row{padding:10px}}
+
 </style>
 </head>
 <body>
@@ -207,6 +222,24 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
   </aside>
  </div>
 
+
+ <div class="two" style="margin-top:14px">
+  <section class="card" id="sessionsPanel">
+   <h2 class="section">مراقبة جلسات التداول</h2>
+   <p class="hint">التوقيت كيتحسب حسب الساعة المحلية لكل سوق، وكيبدل تلقائياً مع التوقيت الصيفي.</p>
+   <div class="session-grid">
+    <div class="session-tile"><small>آسيا · طوكيو</small><b id="tokyoClock">—</b><div class="session-state" id="tokyoState">—</div></div>
+    <div class="session-tile"><small>لندن</small><b id="londonClock">—</b><div class="session-state" id="londonState">—</div></div>
+    <div class="session-tile"><small>نيويورك</small><b id="newyorkClock">—</b><div class="session-state" id="newyorkState">—</div></div>
+   </div>
+  </section>
+  <section class="card" id="historyPanel">
+   <div class="signal" style="min-height:auto;margin-bottom:12px"><h2 class="section" style="margin:0">سجل الإشارات المؤكدة</h2><button class="btn secondary" id="clearHistory" style="width:auto;min-height:36px;margin:0;padding:7px 10px;font-size:10px">مسح السجل</button></div>
+   <div class="hint" style="margin-bottom:9px">كيتحفظ فهاد الهاتف فقط، وكيعرض الإشارات اللي تأكدات أثناء التحليل هنا.</div>
+   <div class="history-list" id="signalHistory"><div class="empty-history">مازال ما تسجلات حتى إشارة.</div></div>
+  </section>
+ </div>
+
  <section class="card alerts-panel" id="alertsPanel" style="margin-top:14px">
   <h2 class="section">إشعارات الهاتف والمراقبة</h2>
   <p class="note">فعّل الإشعارات مرة واحدة. بعد ذلك يسجل الهاتف الاشتراك، والخادم يفحص شروط الذهب كل 5 دقائق ويرسل تنبيهاً عند ظهور إشارة مؤكدة، حتى إذا أغلقت التطبيق، بشرط بقاء إذن الإشعارات والاتصال بالإنترنت.</p>
@@ -252,6 +285,34 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 <script>
 const $=id=>document.getElementById(id);
 let data={h4:null,m15:null,m5:null};
+
+function updateSessionClocks(){
+ const sessions=[{id:"tokyo",zone:"Asia/Tokyo",start:9,end:18},{id:"london",zone:"Europe/London",start:8,end:17},{id:"newyork",zone:"America/New_York",start:8,end:17}];
+ const now=new Date();
+ for(const x of sessions){
+  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:x.zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23",weekday:"short"}).formatToParts(now);
+  const get=k=>parts.find(p=>p.type===k)?.value||"";
+  const hour=Number(get("hour")),minute=Number(get("minute")),weekday=get("weekday");
+  const open=weekday!=="Sat"&&weekday!=="Sun"&&hour*60+minute>=x.start*60&&hour*60+minute<x.end*60;
+  $(x.id+"Clock").textContent=get("hour")+":"+get("minute");
+  $(x.id+"State").textContent=open?"مفتوحة الآن":"مغلقة الآن";
+  $(x.id+"State").className="session-state "+(open?"open":"closed");
+ }
+}
+function readSignalHistory(){try{return JSON.parse(localStorage.getItem("goldSignalHistory")||"[]")}catch(_){return[]}}
+function renderSignalHistory(){
+ const list=readSignalHistory(),host=$("signalHistory");if(!host)return;
+ host.innerHTML=list.length?list.map(x=>'<div class="history-row"><div><div class="history-side '+(x.side==="SELL"?"sell":"buy")+'">'+x.side+'</div><small>'+x.date+'</small></div><div class="history-meta"><b>'+x.entry+'</b><br><small>SL '+x.sl+' · TP '+x.tp+'</small></div></div>').join(""):'<div class="empty-history">مازال ما تسجلات حتى إشارة.</div>';
+}
+function saveConfirmedSignal(side,entry,sl,tp,stamp){
+ if((side!=="BUY"&&side!=="SELL")||entry===null||sl===null||tp===null)return;
+ const list=readSignalHistory(),key=side+":"+String(stamp||"")+":"+String(entry);
+ if(list.some(x=>x.key===key))return;
+ list.unshift({key,side,entry:Number(entry).toFixed(2),sl:Number(sl).toFixed(2),tp:Number(tp).toFixed(2),date:new Date().toLocaleString("ar-MA")});
+ try{localStorage.setItem("goldSignalHistory",JSON.stringify(list.slice(0,20)))}catch(_){}
+ renderSignalHistory();
+}
+
 function parseCSV(text){
  const lines=text.trim().split(/\r?\n/); if(lines.length<10) throw Error("الملف خاصو يحتوي على 10 شموع على الأقل");
  const delim=lines[0].includes(";")?";":",";
@@ -364,7 +425,10 @@ function analyze(){
  $("cisdValue").textContent=cisd&&cisdLevel!==null?cisdLevel.toFixed(2):"—";
  $("fvgLow").textContent=fvg?fvg.low.toFixed(2):"—";
  $("fvgHigh").textContent=fvg?fvg.high.toFixed(2):"—";
+ saveConfirmedSignal(side,entry,sl,tp,last.time||last.close);
 }
+$("clearHistory").addEventListener("click",()=>{if(confirm("واش متأكد تمسح سجل الإشارات من هاد الهاتف؟")){localStorage.removeItem("goldSignalHistory");renderSignalHistory();}});
+updateSessionClocks();setInterval(updateSessionClocks,30000);renderSignalHistory();
 ["h4","m15","m5"].forEach(id=>$(id).addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{data[id]=parseCSV(await f.text());e.target.parentElement.style.borderColor="#35c58b";e.target.parentElement.querySelector("label").textContent=f.name+" ✓"}catch(err){alert(err.message);data[id]=null}}));
 $("analyze").addEventListener("click",analyze);
 async function loadLive(){
