@@ -6,15 +6,23 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
   "kv_namespaces": [
     {
       "binding": "TOKENS",
       "id": "473fff5d123c4fdcb509e53fc2bcc676"
+    },
+    {
+      "binding": "STATE",
+      "id": "b34156d0346542feaecc3be75367bf07"
     }
   ],
   "triggers": {
-    "crons": ["*/5 * * * *"]
+    "crons": [
+      "*/5 * * * *"
+    ]
   }
 }
