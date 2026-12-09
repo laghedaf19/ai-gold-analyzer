@@ -39,7 +39,7 @@
 
   <aside class="card">
    <h2 class="section">قرار التحليل</h2>
-   <div class="signal"><div><div class="sub">CURRENT SIGNAL</div><div class="signalword wait" id="signal">WAIT</div></div><div class="score" id="confidence">0 / 5 شروط</div></div>
+   <div class="signal"><div><div class="sub">CURRENT SIGNAL</div><div class="signalword wait" id="signal">WAIT</div></div><div style="text-align:left"><div id="grade" style="font-size:13px;font-weight:900;color:#f3b95f">NO TRADE</div><div class="score" id="confidence">0 / 5 شروط</div></div></div>
    <div class="levels">
     <div class="level"><span>ENTRY</span><b id="entry">—</b></div>
     <div class="level"><span>STOP LOSS</span><b id="sl">—</b></div>
@@ -173,12 +173,13 @@ function analyze(){
    if(C[i].high<C[i-2].low) fvg={side:"bear",low:C[i].high,high:C[i-2].low,index:i};
   }
  }
- const biasAligned=!!(sweep?.side==="bear"&&bear4);
  const checks=[!!refHigh,!!(sweep?.side==="bear"),retest,cisd,!!fvg];
  const score=checks.filter(Boolean).length;
+ const grade=score===5&&bear4?"A+":score===5&&!bull4&&!bear4?"A":score>=4?"B":"NO TRADE";
+ const gradeText=grade==="A+"?"A+ · قوي ومتوافق مع H4":grade==="A"?"A · مكتمل وH4 محايد":grade==="B"?"B · مراقبة فقط، لا دخول":"NO TRADE · الشروط غير مكتملة";
  let side="WAIT",entry=null,sl=null,tp=null;
- // H4 is context only; neutral or bullish H4 does not block this bearish M5 setup.
- const confirmed=score===5&&sweep?.side==="bear"&&fvg;
+ // يسمح بالدخول فقط عند A+ أو A؛ تعارض H4 أو نقص شرط يمنع الدخول.
+ const confirmed=(grade==="A+"||grade==="A")&&sweep?.side==="bear"&&fvg;
  if(confirmed){
   side=sweep.side==="bull"?"BUY":"SELL";entry=last.close;
   sl=sweep.side==="bull"?Math.min(sweep.extreme,...C.slice(sweep.i).map(x=>x.low))-0.10:Math.max(sweep.extreme,...C.slice(sweep.i).map(x=>x.high))+0.10;
@@ -191,11 +192,13 @@ function analyze(){
  $("liq").textContent=refHigh?"القمة السابقة مستهدفة":"لا توجد قمة محورية واضحة";
  $("setup").textContent=!sweep?"في انتظار سحب القمة السابقة":"سحب أعلى القمة السابقة ثم رجوع";
  $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
- $("confidence").textContent=score+" / 6 شروط";
+ $("confidence").textContent=score+" / 5 شروط";
+ $("grade").textContent=gradeText;
+ $("grade").style.color=grade==="A+"?"#35c58b":grade==="A"?"#69a9ff":grade==="B"?"#f3b95f":"#ff6878";
  $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
  $("price").textContent=last.close.toFixed(2);$("priceNote").textContent="آخر إغلاق M5 · السعر اللحظي يظهر بعد التحميل";
  const items=[
-  ["H4 · سياق فقط",true,"الاتجاه: "+bias+" · لا يمنع الإشارة"],
+  ["H4 · فلتر الاتجاه",!bull4,"الاتجاه: "+bias+(bear4?" · متوافق مع SELL":bull4?" · يعاكس SELL":" · محايد")],
   ["سيولة M15",!!refHigh,"القمة السابقة مستهدفة"],
   ["سحب سيولة القمة M5",!!sweep,sweep?"ذيل فوق القمة وإغلاق تحتها":"لم يظهر اختراق القمة بالذيل ثم إغلاق تحتها"],
   ["إعادة اختبار منطقة السيولة",retest,retest?"رجوع للمستوى بعد السحب مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
@@ -230,7 +233,7 @@ async function loadLive(){
  finally{btn.disabled=false;btn.textContent="تحديث بيانات XAUUSD والتحليل";}
 }
 $("liveLoad").addEventListener("click",loadLive);
-$("reset").addEventListener("click",()=>{data={h4:null,m15:null,m5:null};["h4","m15","m5"].forEach(id=>{$(id).value="";$(id).parentElement.style.borderColor="#49617f";$(id).parentElement.querySelector("label").textContent="ملف شموع "+id.toUpperCase()+" بصيغة CSV"});$("signal").textContent="WAIT";$("signal").className="signalword wait";$("entry").textContent=$("sl").textContent=$("tp").textContent="—";$("confidence").textContent="0 / 5 شروط";$("bias").textContent="غير محدد";$("liq").textContent="غير محددة";$("setup").textContent="في الانتظار";$("price").textContent="—";$("liveStatus").textContent="مازال ما تحملاتش البيانات المباشرة.";$("dataInfo").textContent="مصدر البيانات: — · آخر تحديث: —";$("checklist").querySelectorAll(".status").forEach(x=>{x.className="status";x.textContent="WAITING"})});
+$("reset").addEventListener("click",()=>{data={h4:null,m15:null,m5:null};["h4","m15","m5"].forEach(id=>{$(id).value="";$(id).parentElement.style.borderColor="#49617f";$(id).parentElement.querySelector("label").textContent="ملف شموع "+id.toUpperCase()+" بصيغة CSV"});$("signal").textContent="WAIT";$("signal").className="signalword wait";$("entry").textContent=$("sl").textContent=$("tp").textContent="—";$("confidence").textContent="0 / 5 شروط";$("grade").textContent="NO TRADE";$("grade").style.color="#ff6878";$("bias").textContent="غير محدد";$("liq").textContent="غير محددة";$("setup").textContent="في الانتظار";$("price").textContent="—";$("liveStatus").textContent="مازال ما تحملاتش البيانات المباشرة.";$("dataInfo").textContent="مصدر البيانات: — · آخر تحديث: —";$("checklist").querySelectorAll(".status").forEach(x=>{x.className="status";x.textContent="WAITING"})});
 </script>
 
 <script>
