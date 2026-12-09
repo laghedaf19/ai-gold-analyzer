@@ -20,7 +20,7 @@ import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 public class MainActivity extends AppCompatActivity {
-    private static final String SITE_URL = "https://lucent-pavlova-ee8cac.netlify.app/";
+    private static final String SITE_URL = "https://ai-gold-analyzer.laghedaf19.workers.dev/";
     private WebView webView;
 
     @Override
