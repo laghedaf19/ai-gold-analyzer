@@ -1,12 +1,13 @@
 {
-  "name": "ai-gold-analyzer-push",
+  "name": "ai-gold-analyzer",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": {"build": "echo Static PWA plus Netlify Functions"},
-  "dependencies": {
-    "@netlify/blobs": "^9.1.2",
-    "@netlify/functions": "^3.1.10",
-    "web-push": "^3.6.7"
+  "scripts": {
+    "build": "echo Cloudflare Worker and static assets are ready",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
   }
 }
