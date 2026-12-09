@@ -12,7 +12,7 @@ import java.util.concurrent.Executors;
 
 public final class FcmTokenRegistrar {
     private static final String REGISTER_URL =
-        "https://lucent-pavlova-ee8cac.netlify.app/.netlify/functions/register-fcm";
+        "https://ai-gold-analyzer.laghedaf19.workers.dev/api/register-fcm";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
     private FcmTokenRegistrar() {}
