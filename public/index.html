@@ -197,6 +197,13 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
     <div class="step"><span class="name">FVG</span><span class="status">WAITING</span></div>
     <div class="step"><span class="name">تأكيد CISD</span><span class="status">WAITING</span></div>\n     <div class="step"><span class="name">إعادة اختبار FVG</span><span class="status">WAITING</span></div>
    </div>
+   <h2 class="section" style="margin-top:16px">مستويات الدخول ICT بالأرقام</h2>
+   <div class="levels" id="ictLevels">
+    <div class="level"><span>CISD · سعر التأكيد</span><b id="cisdValue">—</b></div>
+    <div class="level"><span>FVG · الحد السفلي</span><b id="fvgLow">—</b></div>
+    <div class="level"><span>FVG · الحد العلوي</span><b id="fvgHigh">—</b></div>
+   </div>
+   <p class="hint">CISD هو مستوى افتتاح آخر شمعة صاعدة تم كسرها بإغلاق M5. وFVG هي المنطقة بين الحدين، ماشي نقطة دخول مضمونة.</p>
   </aside>
  </div>
 
@@ -354,6 +361,9 @@ function analyze(){
   ["FVG بعد CISD",!!fvg,fvg?`FVG هابط · الحد السفلي ${fvg.low.toFixed(2)} / الحد العلوي ${fvg.high.toFixed(2)}`:"ما ظهرتش فجوة بعد CISD"]
  ];
  $("checklist").innerHTML=items.map(([n,ok,detail],i)=>`<div class="step"><span class="name">${n} · ${detail}</span><span class="status ${i===0?"info":ok?"ok":"no"}">${i===0?"CONTEXT":ok?"FOUND":"NOT FOUND"}</span></div>`).join("");
+ $("cisdValue").textContent=cisd&&cisdLevel!==null?cisdLevel.toFixed(2):"—";
+ $("fvgLow").textContent=fvg?fvg.low.toFixed(2):"—";
+ $("fvgHigh").textContent=fvg?fvg.high.toFixed(2):"—";
 }
 ["h4","m15","m5"].forEach(id=>$(id).addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{data[id]=parseCSV(await f.text());e.target.parentElement.style.borderColor="#35c58b";e.target.parentElement.querySelector("label").textContent=f.name+" ✓"}catch(err){alert(err.message);data[id]=null}}));
 $("analyze").addEventListener("click",analyze);
