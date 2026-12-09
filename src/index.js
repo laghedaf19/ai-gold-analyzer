@@ -68,11 +68,12 @@ function analyze(H, M, C) {
   if ((grade === "A+" || grade === "A") && sweep && fvg && fresh && !opposed) {
     side = bullish ? "BUY" : "SELL";
     entry = last.close;
-    sl = bullish
-      ? Math.min(sweep.extreme, ...C.slice(sweep.i).map(x => x.low)) - 0.10
-      : Math.max(sweep.extreme, ...C.slice(sweep.i).map(x => x.high)) + 0.10;
+    const invalidated = bullish
+      ? C.slice(sweep.i + 1).some(x => x.low < sweep.extreme)
+      : C.slice(sweep.i + 1).some(x => x.high > sweep.extreme);
+    sl = bullish ? sweep.extreme - 0.10 : sweep.extreme + 0.10;
     const risk = Math.abs(entry - sl), valid = bullish ? sl < entry : sl > entry;
-    if (valid && Number.isFinite(risk) && risk > 0) tp = bullish ? entry + 2 * risk : entry - 2 * risk;
+    if (!invalidated && valid && Number.isFinite(risk) && risk > 0) tp = bullish ? entry + 2 * risk : entry - 2 * risk;
     else { side = "WAIT"; entry = sl = tp = null; }
   }
   return {
