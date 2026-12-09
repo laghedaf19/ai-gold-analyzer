@@ -39,14 +39,14 @@ function analyze(H, M, C) {
     const rejected = C[i].close < sweep.level;
     if (touched && rejected) { retest = true; retestIndex = i; break; }
   }
-  let cisd = false, cisdIndex = -1;
+  let cisd = false, cisdIndex = -1, cisdLevel = null;
   if (retest) for (let i = retestIndex + 1; i < C.length; i++) {
     let level = null;
     for (let j = i - 1; j > retestIndex; j--) {
       const opposing = C[j].close > C[j].open;
       if (opposing) { level = C[j].open; break; }
     }
-    if (level !== null && C[i].close < level) { cisd = true; cisdIndex = i; break; }
+    if (level !== null && C[i].close < level) { cisd = true; cisdIndex = i; cisdLevel = level; break; }
   }
   let fvg = null;
   if (cisd) for (let i = Math.max(2, cisdIndex + 2); i < C.length; i++) {
@@ -63,7 +63,7 @@ function analyze(H, M, C) {
     if (valid && Number.isFinite(risk) && risk > 0) tp = entry - 2 * risk;
     else { side = 'WAIT'; entry = sl = tp = null; }
   }
-  return { side, entry, sl, tp, score, candleTime: last.time || last.openTime || '' };
+  return { side, entry, sl, tp, score, candleTime: last.time || last.openTime || '', sweepTime: sweep ? (C[sweep.i].time || C[sweep.i].openTime || String(sweep.i)) : '', sweepLevel: sweep?.level ?? null, cisdTime: cisd ? (C[cisdIndex].time || C[cisdIndex].openTime || String(cisdIndex)) : '', cisdLevel };
 }
 async function getBars(interval, limit) {
   const response = await fetch(`https://biquote.io/api/XAUUSD/ohlc?interval=${interval}&limit=${limit}`, { headers: { 'cache-control': 'no-cache' } });
@@ -81,8 +81,9 @@ export default async () => {
   const signal = analyze(H, M, C);
   const state = getStore('gold-push-state');
   const previous = await state.get('last-signal-key');
-  if (signal.side === 'WAIT') { if (previous) await state.delete('last-signal-key'); return; }
-  const signalKey = `${signal.side}:${signal.candleTime}:${signal.entry}`;
+  if (signal.side === 'WAIT') return;
+  // One notification per confirmed liquidity-sweep setup, not per new price/5m candle.
+  const signalKey = `${signal.side}:${signal.sweepTime}:${signal.sweepLevel}:${signal.cisdTime}`;
   if (signalKey === previous) return;
   let sent = 0;
   if (webPushReady) {
