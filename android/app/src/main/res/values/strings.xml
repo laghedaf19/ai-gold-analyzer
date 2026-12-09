@@ -1,8 +1,0 @@
-<resources>
-    <string name="app_name">AI GOLD ANALYZER</string>
-    <!-- Fill these values from Firebase project settings before enabling remote push. -->
-    <string name="firebase_app_id">1:000000000000:android:replace_me</string>
-    <string name="firebase_api_key">REPLACE_WITH_FIREBASE_API_KEY</string>
-    <string name="firebase_project_id">REPLACE_WITH_FIREBASE_PROJECT_ID</string>
-    <string name="firebase_sender_id">000000000000</string>
-</resources>
