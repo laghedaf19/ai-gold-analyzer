@@ -18,7 +18,15 @@ function pivots(c, n = 2) {
 
 function analyze(H, M, C) {
   if (H.length < 30 || M.length < 30 || C.length < 40) return { side: "WAIT", score: 0 };
-  const p15 = pivots(M), last = C.at(-1);
+  const p4 = pivots(H), p15 = pivots(M), last = C.at(-1);
+  let bias = "neutral", bull4 = false, bear4 = false;
+  if (p4.highs.length >= 2 && p4.lows.length >= 2) {
+    const highs = p4.highs.slice(-2), lows = p4.lows.slice(-2);
+    bull4 = highs[1].p > highs[0].p && lows[1].p > lows[0].p;
+    bear4 = highs[1].p < highs[0].p && lows[1].p < lows[0].p;
+  }
+  if (bull4) bias = "bullish";
+  else if (bear4) bias = "bearish";
   const refHigh = p15.highs.at(-1);
   let sweep = null;
   for (let i = Math.max(2, C.length - 49); i < C.length; i++) {
@@ -42,9 +50,15 @@ function analyze(H, M, C) {
   if (cisd) for (let i = Math.max(2, cisdIndex + 2); i < C.length; i++) {
     if (C[i].high < C[i - 2].low) fvg = { low: C[i].high, high: C[i - 2].low, index: i };
   }
-  const score = [!!refHigh, !!(sweep?.side === "bear"), retest, cisd, !!fvg].filter(Boolean).length;
+  const checks = [!!refHigh, !!(sweep?.side === "bear"), retest, cisd, !!fvg];
+  const score = checks.filter(Boolean).length;
+  const h4Aligned = bias === "bearish";
+  const h4Neutral = bias === "neutral";
+  const grade = score === 5 && h4Aligned ? "A+" :
+    score === 5 && h4Neutral ? "A" :
+    score >= 4 ? "B" : "NO TRADE";
   let side = "WAIT", entry = null, sl = null, tp = null;
-  if (score === 5 && sweep?.side === "bear" && fvg) {
+  if ((grade === "A+" || grade === "A") && sweep?.side === "bear" && fvg) {
     side = "SELL";
     entry = last.close;
     sl = Math.max(sweep.extreme, ...C.slice(sweep.i).map(x => x.high)) + 0.10;
@@ -52,7 +66,7 @@ function analyze(H, M, C) {
     if (sl > entry && Number.isFinite(risk) && risk > 0) tp = entry - 2 * risk;
     else { side = "WAIT"; entry = sl = tp = null; }
   }
-  return { side, entry, sl, tp, score, candleTime: last.time || "" };
+  return { side, entry, sl, tp, score, grade, bias, candleTime: last.time || "" };
 }
 
 async function getBars(interval, limit) {
@@ -174,7 +188,7 @@ async function monitor(env) {
   if (key === previous) return;
   const sent = await sendFcm(env, {
     title: `AI GOLD ANALYZER · ${signal.side}`,
-    body: `إشارة بيع مؤكدة · الدخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)}`
+    body: `إشارة بيع ${signal.grade} · H4: ${signal.bias} · الدخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)}`
   });
   await env.STATE.put("last-signal-key", key);
   console.log(`Signal ${signal.side}; native notifications sent: ${sent}`);
