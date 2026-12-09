@@ -66,7 +66,20 @@ function analyze(H, M, C) {
     if (sl > entry && Number.isFinite(risk) && risk > 0) tp = entry - 2 * risk;
     else { side = "WAIT"; entry = sl = tp = null; }
   }
-  return { side, entry, sl, tp, score, grade, bias, candleTime: last.time || "" };
+  return {
+    side, entry, sl, tp, score, grade, bias,
+    candleTime: last.time || "",
+    sweepTime: sweep ? (C[sweep.i].time || String(sweep.i)) : "",
+    sweepLevel: sweep?.level ?? null,
+    cisdTime: cisd ? (C[cisdIndex].time || String(cisdIndex)) : "",
+    cisdLevel: cisd && cisdIndex >= 0 ? (() => {
+      for (let j = cisdIndex - 1; j > retestIndex; j--) {
+        if (C[j].close > C[j].open) return C[j].open;
+      }
+      return null;
+    })() : null,
+    fvg: fvg ? { low: fvg.low, high: fvg.high, time: C[fvg.index]?.time || "" } : null
+  };
 }
 
 async function getBars(interval, limit) {
@@ -180,15 +193,14 @@ async function monitor(env) {
   ]);
   const signal = analyze(H, M, C);
   const previous = await env.STATE.get("last-signal-key");
-  if (signal.side === "WAIT") {
-    if (previous) await env.STATE.delete("last-signal-key");
-    return;
-  }
-  const key = `${signal.side}:${signal.candleTime}:${signal.entry}`;
+  // Keep the last confirmed setup key even when the current scan temporarily returns WAIT.
+  // A new liquidity sweep has a different sweepTime and can trigger a fresh notification.
+  if (signal.side === "WAIT") return;
+  const key = `${signal.side}:${signal.sweepTime}:${signal.sweepLevel}:${signal.cisdTime}`;
   if (key === previous) return;
   const sent = await sendFcm(env, {
     title: `AI GOLD ANALYZER · ${signal.side}`,
-    body: `إشارة بيع ${signal.grade} · H4: ${signal.bias} · الدخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)}`
+    body: `إشارة بيع ${signal.grade} · H4: ${signal.bias} · CISD: ${signal.cisdLevel == null ? "—" : Number(signal.cisdLevel).toFixed(2)} · FVG: ${signal.fvg ? Number(signal.fvg.low).toFixed(2) + "–" + Number(signal.fvg.high).toFixed(2) : "—"} · دخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)}`
   });
   await env.STATE.put("last-signal-key", key);
   console.log(`Signal ${signal.side}; native notifications sent: ${sent}`);
