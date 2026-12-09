@@ -348,10 +348,10 @@ function analyze(){
  const items=[
   ["H4 · فلتر الاتجاه",!bull4,"الاتجاه: "+bias+(bear4?" · متوافق مع SELL":bull4?" · يعاكس SELL":" · محايد")],
   ["سيولة M15",!!refHigh,"القمة السابقة مستهدفة"],
-  ["سحب سيولة القمة M5",!!sweep,sweep?"ذيل فوق القمة وإغلاق تحتها":"لم يظهر اختراق القمة بالذيل ثم إغلاق تحتها"],
-  ["إعادة اختبار منطقة السيولة",retest,retest?"رجوع للمستوى بعد السحب مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
-  ["تأكيد CISD",cisd,cisd?"إغلاق تجاوز افتتاح آخر شمعة معاكسة":"ما تأكدش الإغلاق فوق/تحت افتتاح آخر شمعة معاكسة"],
-  ["FVG بعد CISD",!!fvg,fvg?(fvg.side==="bull"?"فجوة صاعدة بعد CISD":"فجوة هابطة بعد CISD"):"ما ظهرتش فجوة بعد CISD"]
+  ["سحب سيولة القمة M5",!!sweep,sweep?`اختراق القمة ثم إغلاق تحتها · المستوى ${sweep.level.toFixed(2)}`:"لم يظهر اختراق القمة بالذيل ثم إغلاق تحتها"],
+  ["إعادة اختبار منطقة السيولة",retest,retest?`رجوع للمستوى ${sweep.level.toFixed(2)} بعد السحب مع رفضه`:"مازال ما رجعش للمستوى بعد السحب"],
+  ["تأكيد CISD",cisd,cisd?`تأكيد هابط: إغلاق M5 تحت ${cisdLevel.toFixed(2)}`:"ما تأكدش الإغلاق تحت افتتاح آخر شمعة صاعدة"],
+  ["FVG بعد CISD",!!fvg,fvg?`FVG هابط · الحد السفلي ${fvg.low.toFixed(2)} / الحد العلوي ${fvg.high.toFixed(2)}`:"ما ظهرتش فجوة بعد CISD"]
  ];
  $("checklist").innerHTML=items.map(([n,ok,detail],i)=>`<div class="step"><span class="name">${n} · ${detail}</span><span class="status ${i===0?"info":ok?"ok":"no"}">${i===0?"CONTEXT":ok?"FOUND":"NOT FOUND"}</span></div>`).join("");
 }
