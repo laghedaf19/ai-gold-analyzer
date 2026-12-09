@@ -19,66 +19,68 @@ function pivots(c, n = 2) {
 function analyze(H, M, C) {
   if (H.length < 30 || M.length < 30 || C.length < 40) return { side: "WAIT", score: 0 };
   const p4 = pivots(H), p15 = pivots(M), last = C.at(-1);
-  let bias = "neutral", bull4 = false, bear4 = false;
+  let bull4 = false, bear4 = false, bias = "neutral";
   if (p4.highs.length >= 2 && p4.lows.length >= 2) {
     const highs = p4.highs.slice(-2), lows = p4.lows.slice(-2);
     bull4 = highs[1].p > highs[0].p && lows[1].p > lows[0].p;
     bear4 = highs[1].p < highs[0].p && lows[1].p < lows[0].p;
   }
-  if (bull4) bias = "bullish";
-  else if (bear4) bias = "bearish";
-  const refHigh = p15.highs.at(-1);
+  if (bull4) bias = "bullish"; else if (bear4) bias = "bearish";
+  const refHigh = p15.highs.at(-1), refLow = p15.lows.at(-1);
   let sweep = null;
   for (let i = Math.max(2, C.length - 49); i < C.length; i++) {
     if (refHigh && C[i].high > refHigh.p && C[i].close < refHigh.p)
       sweep = { side: "bear", i, level: refHigh.p, extreme: C[i].high };
+    if (refLow && C[i].low < refLow.p && C[i].close > refLow.p && (!sweep || i >= sweep.i))
+      sweep = { side: "bull", i, level: refLow.p, extreme: C[i].low };
   }
+  const bullish = sweep?.side === "bull";
   let retest = false, retestIndex = -1;
   if (sweep) for (let i = sweep.i + 1; i < C.length; i++) {
     const touched = C[i].low <= sweep.level && C[i].high >= sweep.level;
-    if (touched && C[i].close < sweep.level) { retest = true; retestIndex = i; break; }
+    const rejected = bullish ? C[i].close > sweep.level : C[i].close < sweep.level;
+    if (touched && rejected) { retest = true; retestIndex = i; break; }
   }
-  let cisd = false, cisdIndex = -1;
+  let cisd = false, cisdIndex = -1, cisdLevel = null;
   if (retest) for (let i = retestIndex + 1; i < C.length; i++) {
     let level = null;
     for (let j = i - 1; j > retestIndex; j--) {
-      if (C[j].close > C[j].open) { level = C[j].open; break; }
+      const opposing = bullish ? C[j].close < C[j].open : C[j].close > C[j].open;
+      if (opposing) { level = C[j].open; break; }
     }
-    if (level !== null && C[i].close < level) { cisd = true; cisdIndex = i; break; }
+    if (level !== null && (bullish ? C[i].close > level : C[i].close < level)) {
+      cisd = true; cisdIndex = i; cisdLevel = level; break;
+    }
   }
   let fvg = null;
   if (cisd) for (let i = Math.max(2, cisdIndex + 2); i < C.length; i++) {
-    if (C[i].high < C[i - 2].low) fvg = { low: C[i].high, high: C[i - 2].low, index: i };
+    if (bullish ? C[i].low > C[i - 2].high : C[i].high < C[i - 2].low)
+      fvg = bullish
+        ? { side: "bull", low: C[i - 2].high, high: C[i].low, index: i }
+        : { side: "bear", low: C[i].high, high: C[i - 2].low, index: i };
   }
-  const checks = [!!refHigh, !!(sweep?.side === "bear"), retest, cisd, !!fvg];
+  const fresh = !!fvg && fvg.index >= C.length - 8;
+  const checks = [!!(bullish ? refLow : refHigh), !!sweep, retest, cisd, fresh];
   const score = checks.filter(Boolean).length;
-  const h4Aligned = bias === "bearish";
-  const h4Neutral = bias === "neutral";
-  const grade = score === 5 && h4Aligned ? "A+" :
-    score === 5 && h4Neutral ? "A" :
-    score >= 4 ? "B" : "NO TRADE";
+  const aligned = bullish ? bull4 : bear4, opposed = bullish ? bear4 : bull4;
+  const grade = score === 5 && aligned ? "A+" : score === 5 && !opposed ? "A" : score >= 4 ? "B" : "NO TRADE";
   let side = "WAIT", entry = null, sl = null, tp = null;
-  if ((grade === "A+" || grade === "A") && sweep?.side === "bear" && fvg) {
-    side = "SELL";
+  if ((grade === "A+" || grade === "A") && sweep && fvg && fresh && !opposed) {
+    side = bullish ? "BUY" : "SELL";
     entry = last.close;
-    sl = Math.max(sweep.extreme, ...C.slice(sweep.i).map(x => x.high)) + 0.10;
-    const risk = Math.abs(entry - sl);
-    if (sl > entry && Number.isFinite(risk) && risk > 0) tp = entry - 2 * risk;
+    sl = bullish
+      ? Math.min(sweep.extreme, ...C.slice(sweep.i).map(x => x.low)) - 0.10
+      : Math.max(sweep.extreme, ...C.slice(sweep.i).map(x => x.high)) + 0.10;
+    const risk = Math.abs(entry - sl), valid = bullish ? sl < entry : sl > entry;
+    if (valid && Number.isFinite(risk) && risk > 0) tp = bullish ? entry + 2 * risk : entry - 2 * risk;
     else { side = "WAIT"; entry = sl = tp = null; }
   }
   return {
-    side, entry, sl, tp, score, grade, bias,
-    candleTime: last.time || "",
+    side, entry, sl, tp, score, grade, bias, candleTime: last.time || "",
     sweepTime: sweep ? (C[sweep.i].time || String(sweep.i)) : "",
-    sweepLevel: sweep?.level ?? null,
+    sweepLevel: sweep?.level ?? null, sweepSide: sweep?.side || "",
     cisdTime: cisd ? (C[cisdIndex].time || String(cisdIndex)) : "",
-    cisdLevel: cisd && cisdIndex >= 0 ? (() => {
-      for (let j = cisdIndex - 1; j > retestIndex; j--) {
-        if (C[j].close > C[j].open) return C[j].open;
-      }
-      return null;
-    })() : null,
-    fvg: fvg ? { low: fvg.low, high: fvg.high, time: C[fvg.index]?.time || "" } : null
+    cisdLevel, fvg: fvg ? { low: fvg.low, high: fvg.high, time: C[fvg.index]?.time || "" } : null
   };
 }
 
@@ -200,7 +202,7 @@ async function monitor(env) {
   if (key === previous) return;
   const sent = await sendFcm(env, {
     title: `AI GOLD ANALYZER · ${signal.side}`,
-    body: `إشارة بيع ${signal.grade} · H4: ${signal.bias} · CISD: ${signal.cisdLevel == null ? "—" : Number(signal.cisdLevel).toFixed(2)} · FVG: ${signal.fvg ? Number(signal.fvg.low).toFixed(2) + "–" + Number(signal.fvg.high).toFixed(2) : "—"} · دخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)}`
+    body: `إشارة ${signal.side} ${signal.grade} · H4: ${signal.bias} · CISD: ${signal.cisdLevel == null ? "—" : Number(signal.cisdLevel).toFixed(2)} · FVG: ${signal.fvg ? Number(signal.fvg.low).toFixed(2) + "–" + Number(signal.fvg.high).toFixed(2) : "—"} · دخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)}`
   });
   await env.STATE.put("last-signal-key", key);
   console.log(`Signal ${signal.side}; native notifications sent: ${sent}`);
