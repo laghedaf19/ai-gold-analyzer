@@ -313,7 +313,11 @@ function zonedDateTime(year,month,day,hour,minute,zone){
  return new Date(guess);
 }
 function moroccoTime(date){
- return new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Casablanca",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date);
+ const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Casablanca",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(date);
+ let hour=Number(parts.find(p=>p.type==="hour")?.value||0);
+ const minute=Number(parts.find(p=>p.type==="minute")?.value||0);
+ if(hour===24)hour=0;
+ return String(hour).padStart(2,"0")+":"+String(minute).padStart(2,"0");
 }
 function updateSessionClocks(){
  const sessions=[
