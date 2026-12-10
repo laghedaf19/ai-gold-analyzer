@@ -1,15 +1,43 @@
 name: Build Android APK
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'public/**'
+      - '.github/workflows/android-apk.yml'
   push:
     paths:
       - 'android/**'
+      - 'src/**'
+      - 'public/**'
       - '.github/workflows/android-apk.yml'
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check Worker JavaScript syntax
+        run: node --check src/index.js
+      - name: Check inline browser JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re, pathlib, subprocess, tempfile
+          html = pathlib.Path('public/index.html').read_text(encoding='utf-8')
+          scripts = re.findall(r'<script(?:\\s[^>]*)?>(.*?)</script>', html, re.S | re.I)
+          if not scripts:
+              raise SystemExit('No inline scripts found')
+          for index, script in enumerate(scripts):
+              with tempfile.NamedTemporaryFile('w', suffix='.js', encoding='utf-8') as f:
+                  f.write(script)
+                  f.flush()
+                  subprocess.run(['node', '--check', f.name], check=True)
+          print(f'Validated {len(scripts)} inline script blocks')
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
