@@ -279,8 +279,11 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
     <label>نوع الصفقة<select id="rrSide"><option value="BUY">BUY - شراء</option><option value="SELL">SELL - بيع</option></select></label>
     <label>سعر الدخول<input id="rrEntry" type="number" inputmode="decimal" step="0.01" placeholder="3676.25"></label>
     <label>وقف الخسارة SL<input id="rrStop" type="number" inputmode="decimal" step="0.01" placeholder="3672.25"></label>
+    <label>رصيد الحساب ($)<input id="riskBalance" type="number" inputmode="decimal" min="0" step="0.01" placeholder="مثلاً 5000"></label>
+    <label>المخاطرة (%)<input id="riskPercent" type="number" inputmode="decimal" min="0.1" max="5" step="0.1" value="1"></label>
+    <label>حجم العقد (أونصة/لوت)<input id="contractSize" type="number" inputmode="decimal" min="1" step="1" value="100"></label>
    </div>
-   <div class="rr-summary"><div><small>المخاطرة السعرية</small><b id="rrRisk">-</b></div><div><small>المسافة حتى 2RR</small><b id="rrDistance">-</b></div></div>
+   <div class="rr-summary"><div><small>المخاطرة السعرية</small><b id="rrRisk">-</b></div><div><small>المسافة حتى 2RR</small><b id="rrDistance">-</b></div><div><small>قيمة المخاطرة ($)</small><b id="riskCash">-</b></div><div><small>اللوت المحسوب</small><b id="riskLot">-</b></div></div>
    <div class="rr-targets"><div class="rr-target"><small>TP1 - 1RR</small><b id="rrTp1">-</b></div><div class="rr-target main"><small>TP2 - 2RR</small><b id="rrTp2">-</b></div><div class="rr-target"><small>TP3 - 3RR</small><b id="rrTp3">-</b></div></div>
    <div class="hint" id="rrMessage" role="status">اختار BUY أو SELL ودخل الدخول وSL.</div>
    <button class="btn secondary" id="rrReset" type="button">مسح الحاسبة</button>
@@ -346,6 +349,23 @@ function pivots(c,n=2){
  }
  return {highs,lows};
 }
+
+function findStrongOrderBlock(c,start,end,bullish){
+ const avgBody=c.slice(Math.max(0,end-20),end).reduce((v,x)=>v+Math.abs(x.close-x.open),0)/Math.max(1,Math.min(20,end));
+ for(let i=end-1;i>=Math.max(start,end-12);i--){
+  const opposing=bullish?c[i].close<c[i].open:c[i].close>c[i].open;
+  if(!opposing)continue;
+  const ob={low:c[i].low,high:c[i].high,index:i};
+  for(let j=i+1;j<=Math.min(end,i+3);j++){
+   const displacement=bullish?c[j].close>ob.high&&c[j].close>c[j].open:c[j].close<ob.low&&c[j].close<c[j].open;
+   if(!displacement||Math.abs(c[j].close-c[j].open)<avgBody*1.2)continue;
+   const mitigated=c.slice(j+1,end+1).some(x=>bullish?x.close<ob.low:x.close>ob.high);
+   if(!mitigated)return ob;
+  }
+ }
+ return null;
+}
+
 function analyze(){
  if(!data.h4||!data.m15||!data.m5){alert("خاص بيانات H4 وM15 وM5 قبل التحليل.");return}
  const H=data.h4,M=data.m15,C=data.m5;
@@ -391,16 +411,19 @@ function analyze(){
    fvg=bullish?{side:"bull",low:C[i-2].high,high:C[i].low,index:i}:{side:"bear",low:C[i].high,high:C[i-2].low,index:i};
  }
  const fresh=!!fvg&&fvg.index>=C.length-8;
- const checks=[!!(bullish?refLow:refHigh),!!sweep,retest,cisd,fresh];
+ const orderBlock=cisd?findStrongOrderBlock(C,sweep?.i??0,cisdIndex,bullish):null;
+ const checks=[!!(bullish?refLow:refHigh),!!sweep,retest,cisd,!!orderBlock,fresh];
  const score=checks.filter(Boolean).length;
  const aligned=bullish?bull4:bear4,opposed=bullish?bear4:bull4;
- const grade=score===5&&aligned?"A+":score===5&&!opposed?"A":score>=4?"B":"NO TRADE";
+ const grade=score===6&&aligned?"A+":score===6&&!opposed?"A":score>=5?"B":"NO TRADE";
  const gradeText=grade==="A+"?"A+ · متوافق مع اتجاه H4":grade==="A"?"A · مكتمل وH4 محايد":grade==="B"?"B · مراقبة فقط، لا دخول":"NO TRADE · الشروط غير مكتملة";
  let side="WAIT",entry=null,sl=null,tp=null;
  if((grade==="A+"||grade==="A")&&sweep&&fvg&&fresh&&!opposed){
   side=bullish?"BUY":"SELL";entry=last.close;
   const invalidated=bullish?C.slice(sweep.i+1).some(x=>x.low<sweep.extreme):C.slice(sweep.i+1).some(x=>x.high>sweep.extreme);
-  sl=bullish?sweep.extreme-0.10:sweep.extreme+0.10;
+  const structuralExtreme=bullish?Math.min(sweep.extreme,orderBlock?.low??sweep.extreme):Math.max(sweep.extreme,orderBlock?.high??sweep.extreme);
+  const buffer=Math.max(0.05,Math.abs(entry)*0.00002);
+  sl=bullish?structuralExtreme-buffer:structuralExtreme+buffer;
   const risk=Math.abs(entry-sl),valid=bullish?sl<entry:sl>entry;
   if(!invalidated&&valid&&Number.isFinite(risk)&&risk>0)tp=bullish?entry+2*risk:entry-2*risk;
   else{side="WAIT";entry=sl=tp=null;}
@@ -409,7 +432,7 @@ function analyze(){
  $("liq").textContent=bullish?"القاع السابق مستهدف":refHigh?"القمة السابقة مستهدفة":"لا توجد سيولة محورية واضحة";
  $("setup").textContent=!sweep?"في انتظار سحب السيولة":bullish?"سحب القاع السابق ثم رجوع":"سحب القمة السابقة ثم رجوع";
  $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
- $("confidence").textContent=score+" / 5 شروط";
+ $("confidence").textContent=score+" / 6 شروط";
  $("grade").textContent=gradeText;
  $("grade").style.color=grade==="A+"?"#35c58b":grade==="A"?"#69a9ff":grade==="B"?"#f3b95f":"#ff6878";
  $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
@@ -420,6 +443,7 @@ function analyze(){
   ["سحب السيولة M5",!!sweep,sweep?(bullish?"ذيل تحت القاع وإغلاق فوقه":"ذيل فوق القمة وإغلاق تحتها")+" · المستوى "+sweep.level.toFixed(2):"لم يظهر سحب مؤكد"],
   ["إعادة الاختبار",retest,retest?"رجوع للمستوى مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
   ["تأكيد CISD",cisd,cisd?(bullish?"إغلاق فوق افتتاح آخر شمعة هابطة ":"إغلاق تحت افتتاح آخر شمعة صاعدة ")+cisdLevel.toFixed(2):"ما تأكدش الإغلاق عبر افتتاح الشمعة المعاكسة"],
+  ["Order Block قوي",!!orderBlock,orderBlock?(bullish?"OB شرائي ":"OB بيعي ")+orderBlock.low.toFixed(2)+" – "+orderBlock.high.toFixed(2):"ما كاينش OB مؤكد بدفعة سعرية قوية"],
   ["FVG بعد CISD",fresh,fvg?(bullish?"FVG صاعد":"FVG هابط")+" · "+fvg.low.toFixed(2)+" – "+fvg.high.toFixed(2)+(fresh?"":" · قديم، انتظر فجوة جديدة"):"ما ظهرتش فجوة حديثة بعد CISD"]
  ];
  $("checklist").innerHTML=items.map(([n,ok,detail],i)=>'<div class="step"><span class="name">'+n+' · '+detail+'</span><span class="status '+(i===0?"info":ok?"ok":"no")+'">'+(i===0?"CONTEXT":ok?"FOUND":"NOT FOUND")+'</span></div>').join("");
@@ -436,9 +460,15 @@ function calculateRR(){
  if(!valid){$("rrMessage").textContent=side==="BUY"?"فـ BUY خاص SL يكون تحت الدخول.":"فـ SELL خاص SL يكون فوق الدخول.";return;}
  const risk=Math.abs(entry-stop);$("rrRisk").textContent=risk.toFixed(2);$("rrDistance").textContent=(risk*2).toFixed(2);
  [1,2,3].forEach((r,i)=>{$("rrTp"+(i+1)).textContent=(side==="BUY"?entry+r*risk:entry-r*risk).toFixed(2);});
- $("rrMessage").textContent="الحساب صحيح - "+side+" - الهدف الرئيسي TP2 عند 2RR.";
+ const balance=Number($("riskBalance").value),pct=Number($("riskPercent").value),contract=Number($("contractSize").value);
+ $("riskCash").textContent="-";$("riskLot").textContent="-";
+ if(balance>0&&pct>0&&pct<=5&&contract>0){
+  const cash=balance*pct/100,lot=cash/(risk*contract);
+  $("riskCash").textContent=cash.toFixed(2)+" $";$("riskLot").textContent=lot.toFixed(3);
+  $("rrMessage").textContent="مخاطرة "+pct.toFixed(1)+"% = "+cash.toFixed(2)+"$ · اللوت النظري "+lot.toFixed(3)+". تحقق من مواصفات عقد وسيطك.";
+ }else $("rrMessage").textContent="حساب SL وTP صحيح. أدخل الرصيد لحساب اللوت والمخاطرة بالدولار.";
 }
-["rrSide","rrEntry","rrStop"].forEach(id=>$(id).addEventListener("input",calculateRR));
+["rrSide","rrEntry","rrStop","riskBalance","riskPercent","contractSize"].forEach(id=>$(id).addEventListener("input",calculateRR));
 $("rrReset").addEventListener("click",()=>{$("rrEntry").value="";$("rrStop").value="";calculateRR();});
 $("clearHistory").addEventListener("click",()=>{if(confirm("واش متأكد تمسح سجل الإشارات من هاد الهاتف؟")){localStorage.removeItem("goldSignalHistory");renderSignalHistory();}});
 updateSessionClocks();setInterval(updateSessionClocks,30000);renderSignalHistory();
