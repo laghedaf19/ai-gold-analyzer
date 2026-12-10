@@ -16,6 +16,28 @@ function pivots(c, n = 2) {
   return { highs, lows };
 }
 
+
+function findStrongOrderBlock(c, start, end, bullish) {
+  const avgBody = c.slice(Math.max(0, end - 20), end)
+    .reduce((s, x) => s + Math.abs(x.close - x.open), 0) / Math.max(1, Math.min(20, end));
+  for (let i = end - 1; i >= Math.max(start, end - 12); i--) {
+    const opposing = bullish ? c[i].close < c[i].open : c[i].close > c[i].open;
+    if (!opposing) continue;
+    const ob = { low: c[i].low, high: c[i].high, index: i };
+    for (let j = i + 1; j <= Math.min(end, i + 3); j++) {
+      const body = Math.abs(c[j].close - c[j].open);
+      const displacement = bullish
+        ? c[j].close > ob.high && c[j].close > c[j].open
+        : c[j].close < ob.low && c[j].close < c[j].open;
+      if (!displacement || body < avgBody * 1.2) continue;
+      const mitigated = c.slice(j + 1, end + 1).some(x =>
+        bullish ? x.close < ob.low : x.close > ob.high);
+      if (!mitigated) return ob;
+    }
+  }
+  return null;
+}
+
 function analyze(H, M, C) {
   if (H.length < 30 || M.length < 30 || C.length < 40) return { side: "WAIT", score: 0 };
   const p4 = pivots(H), p15 = pivots(M), last = C.at(-1);
@@ -60,10 +82,11 @@ function analyze(H, M, C) {
         : { side: "bear", low: C[i].high, high: C[i - 2].low, index: i };
   }
   const fresh = !!fvg && fvg.index >= C.length - 8;
-  const checks = [!!(bullish ? refLow : refHigh), !!sweep, retest, cisd, fresh];
+  const orderBlock = cisd ? findStrongOrderBlock(C, sweep?.i ?? 0, cisdIndex, bullish) : null;
+  const checks = [!!(bullish ? refLow : refHigh), !!sweep, retest, cisd, !!orderBlock, fresh];
   const score = checks.filter(Boolean).length;
   const aligned = bullish ? bull4 : bear4, opposed = bullish ? bear4 : bull4;
-  const grade = score === 5 && aligned ? "A+" : score === 5 && !opposed ? "A" : score >= 4 ? "B" : "NO TRADE";
+  const grade = score === 6 && aligned ? "A+" : score === 6 && !opposed ? "A" : score >= 5 ? "B" : "NO TRADE";
   let side = "WAIT", entry = null, sl = null, tp = null;
   if ((grade === "A+" || grade === "A") && sweep && fvg && fresh && !opposed) {
     side = bullish ? "BUY" : "SELL";
@@ -71,7 +94,11 @@ function analyze(H, M, C) {
     const invalidated = bullish
       ? C.slice(sweep.i + 1).some(x => x.low < sweep.extreme)
       : C.slice(sweep.i + 1).some(x => x.high > sweep.extreme);
-    sl = bullish ? sweep.extreme - 0.10 : sweep.extreme + 0.10;
+    const structuralExtreme = bullish
+      ? Math.min(sweep.extreme, orderBlock?.low ?? sweep.extreme)
+      : Math.max(sweep.extreme, orderBlock?.high ?? sweep.extreme);
+    const buffer = Math.max(0.05, Math.abs(entry) * 0.00002);
+    sl = bullish ? structuralExtreme - buffer : structuralExtreme + buffer;
     const risk = Math.abs(entry - sl), valid = bullish ? sl < entry : sl > entry;
     if (!invalidated && valid && Number.isFinite(risk) && risk > 0) tp = bullish ? entry + 2 * risk : entry - 2 * risk;
     else { side = "WAIT"; entry = sl = tp = null; }
@@ -81,7 +108,9 @@ function analyze(H, M, C) {
     sweepTime: sweep ? (C[sweep.i].time || String(sweep.i)) : "",
     sweepLevel: sweep?.level ?? null, sweepSide: sweep?.side || "",
     cisdTime: cisd ? (C[cisdIndex].time || String(cisdIndex)) : "",
-    cisdLevel, fvg: fvg ? { low: fvg.low, high: fvg.high, time: C[fvg.index]?.time || "" } : null
+    cisdLevel, orderBlock: orderBlock ? { low: orderBlock.low, high: orderBlock.high, time: C[orderBlock.index]?.time || "" } : null,
+    stopDistance: entry !== null && sl !== null ? Math.abs(entry - sl) : null,
+    fvg: fvg ? { low: fvg.low, high: fvg.high, time: C[fvg.index]?.time || "" } : null
   };
 }
 
@@ -203,7 +232,7 @@ async function monitor(env) {
   if (key === previous) return;
   const sent = await sendFcm(env, {
     title: `AI GOLD ANALYZER · ${signal.side}`,
-    body: `إشارة ${signal.side} ${signal.grade} · H4: ${signal.bias} · CISD: ${signal.cisdLevel == null ? "—" : Number(signal.cisdLevel).toFixed(2)} · FVG: ${signal.fvg ? Number(signal.fvg.low).toFixed(2) + "–" + Number(signal.fvg.high).toFixed(2) : "—"} · دخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)}`
+    body: `إشارة ${signal.side} ${signal.grade} · H4: ${signal.bias} · OB: ${signal.orderBlock ? Number(signal.orderBlock.low).toFixed(2) + "–" + Number(signal.orderBlock.high).toFixed(2) : "—"} · CISD: ${signal.cisdLevel == null ? "—" : Number(signal.cisdLevel).toFixed(2)} · FVG: ${signal.fvg ? Number(signal.fvg.low).toFixed(2) + "–" + Number(signal.fvg.high).toFixed(2) : "—"} · دخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · مسافة SL ${Number(signal.stopDistance).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)}`
   });
   await env.STATE.put("last-signal-key", key);
   console.log(`Signal ${signal.side}; native notifications sent: ${sent}`);
