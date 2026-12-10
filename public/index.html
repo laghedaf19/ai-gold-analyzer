@@ -240,7 +240,7 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
  <div class="two" style="margin-top:14px">
   <section class="card" id="sessionsPanel">
    <h2 class="section">مراقبة جلسات التداول</h2>
-   <p class="hint">التوقيت كيتحسب حسب الساعة المحلية لكل سوق، وكيبدل تلقائياً مع التوقيت الصيفي.</p>
+   <p class="hint">جميع أوقات الجلسات معروضة بتوقيت المغرب، وكتتبدل تلقائياً حسب الساعة الصيفية والشتوية.</p>
    <div class="session-grid">
     <div class="session-tile"><small>آسيا · طوكيو</small><b id="tokyoClock">—</b><div class="session-state" id="tokyoState">—</div></div>
     <div class="session-tile"><small>لندن</small><b id="londonClock">—</b><div class="session-state" id="londonState">—</div></div>
@@ -302,15 +302,35 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 const $=id=>document.getElementById(id);
 let data={h4:null,m15:null,m5:null};
 
+function zonedDateTime(year,month,day,hour,minute,zone){
+ let guess=Date.UTC(year,month-1,day,hour,minute);
+ for(let i=0;i<4;i++){
+  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(guess));
+  const get=k=>Number(parts.find(p=>p.type===k)?.value||0);
+  const represented=Date.UTC(get("year"),get("month")-1,get("day"),get("hour"),get("minute"));
+  guess+=Date.UTC(year,month-1,day,hour,minute)-represented;
+ }
+ return new Date(guess);
+}
+function moroccoTime(date){
+ return new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Casablanca",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date);
+}
 function updateSessionClocks(){
- const sessions=[{id:"tokyo",zone:"Asia/Tokyo",start:9,end:18},{id:"london",zone:"Europe/London",start:8,end:17},{id:"newyork",zone:"America/New_York",start:8,end:17}];
+ const sessions=[
+  {id:"tokyo",zone:"Asia/Tokyo",start:9,end:18},
+  {id:"london",zone:"Europe/London",start:8,end:17},
+  {id:"newyork",zone:"America/New_York",start:8,end:17}
+ ];
  const now=new Date();
  for(const x of sessions){
-  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:x.zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23",weekday:"short"}).formatToParts(now);
-  const get=k=>parts.find(p=>p.type===k)?.value||"";
+  const fmt=new Intl.DateTimeFormat("en-GB",{timeZone:x.zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",weekday:"short"});
+  const parts=fmt.formatToParts(now),get=k=>parts.find(p=>p.type===k)?.value||"";
+  const year=Number(get("year")),month=Number(get("month")),day=Number(get("day"));
   const hour=Number(get("hour")),minute=Number(get("minute")),weekday=get("weekday");
+  const startDate=zonedDateTime(year,month,day,x.start,0,x.zone);
+  const endDate=zonedDateTime(year,month,day+(x.end<=x.start?1:0),x.end,0,x.zone);
   const open=weekday!=="Sat"&&weekday!=="Sun"&&hour*60+minute>=x.start*60&&hour*60+minute<x.end*60;
-  $(x.id+"Clock").textContent=get("hour")+":"+get("minute");
+  $(x.id+"Clock").textContent=moroccoTime(startDate)+" – "+moroccoTime(endDate);
   $(x.id+"State").textContent=open?"مفتوحة الآن":"مغلقة الآن";
   $(x.id+"State").className="session-state "+(open?"open":"closed");
  }
