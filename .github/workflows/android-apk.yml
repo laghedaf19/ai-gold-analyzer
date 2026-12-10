@@ -28,7 +28,7 @@ jobs:
           python3 - <<'PY'
           import re, pathlib, subprocess, tempfile
           html = pathlib.Path('public/index.html').read_text(encoding='utf-8')
-          scripts = re.findall(r'<script(?:\\s[^>]*)?>(.*?)</script>', html, re.S | re.I)
+          scripts = re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', html, re.S | re.I)
           if not scripts:
               raise SystemExit('No inline scripts found')
           for index, script in enumerate(scripts):
