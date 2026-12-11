@@ -990,5 +990,14 @@ $("liveLoad").addEventListener("click",loadLive);
 })();
 </script>
 
+
+<script>
+(() => {
+  // Remove the market-monitor section and its quick-navigation shortcut.
+  document.getElementById('marketMonitorPanel')?.remove();
+  document.querySelectorAll('.quick-tools a[href="#marketMonitorPanel"]').forEach(link => link.remove());
+})();
+</script>
+
 </body>
 </html>
