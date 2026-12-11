@@ -206,6 +206,20 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 .detail-cell{background:#0b1728;border:1px solid #293d59;border-radius:11px;padding:10px}.detail-cell small{display:block;color:#a5b4c9;font-size:10px}.detail-cell b{display:block;margin-top:5px;font-size:13px;direction:ltr;text-align:right}
 .event-line{border-right:2px solid #c99b4b;padding:7px 11px;margin:7px 0;background:#17243a;border-radius:8px;font-size:12px}
 @media(min-width:760px){.bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(520px,90vw);border:1px solid #30435d;border-bottom:0;border-radius:17px 17px 0 0}}
+
+/* Personal trading journal */
+.manual-journal{margin-top:14px;border-top:2px solid #c99b4b}
+.journal-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.journal-form label{display:grid;gap:6px;color:var(--muted);font-size:11px;font-weight:750}
+.journal-form input,.journal-form select,.journal-form textarea{width:100%;min-height:43px;border:1px solid #3a5271;border-radius:11px;background:#091525;color:#f4f7fc;padding:10px;font:inherit;font-size:13px}
+.journal-form textarea{min-height:76px;resize:vertical;grid-column:1/-1;direction:rtl}
+.journal-form .wide{grid-column:1/-1}
+.manual-record{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px;margin-top:9px;border:1px solid #2b405d;border-radius:13px;background:#0b1728}
+.manual-record b{font-size:13px}.manual-record small{display:block;color:var(--muted);font-size:10px;line-height:1.8}
+.manual-record .profit{color:var(--green)}.manual-record .loss{color:var(--red)}
+.manual-record button{border:1px solid #65404a;background:#301d27;color:#ffabb5;border-radius:9px;padding:7px 9px;font-size:10px}
+@media(max-width:420px){.journal-form{grid-template-columns:1fr}.journal-form .wide,.journal-form textarea{grid-column:auto}.manual-record{padding:10px}}
+
 </style>
 </head>
 <body>
@@ -313,6 +327,26 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
    <p class="hint">الحاسبة كتحدد الأهداف حسب فرق السعر فقط. الربح بالدولار واللوت كيتبدل حسب مواصفات وسيطك.</p>
   </section>
  </div>
+
+ <section class="card manual-journal" id="manualJournalPanel">
+  <h2 class="section">دفتر التداول الشخصي</h2>
+  <p class="journal-note">سجّل صفقاتك اللي دخلتيها بنفسك، مع النتيجة والملاحظات. هاد الدفتر مستقل على سجل إشارات التطبيق وما كيبدّل حتى شرط من شروط التحليل.</p>
+  <form id="manualJournalForm" class="journal-form">
+   <label>تاريخ الصفقة<input id="mjDate" type="date" required></label>
+   <label>نوع الصفقة<select id="mjSide"><option value="BUY">BUY · شراء</option><option value="SELL">SELL · بيع</option></select></label>
+   <label>سعر الدخول<input id="mjEntry" type="number" inputmode="decimal" step="0.01" placeholder="مثلاً 3676.25" required></label>
+   <label>سعر الخروج<input id="mjExit" type="number" inputmode="decimal" step="0.01" placeholder="مثلاً 3680.25" required></label>
+   <label>حجم اللوت<input id="mjLot" type="number" inputmode="decimal" min="0" step="0.01" placeholder="مثلاً 0.05"></label>
+   <label>النتيجة بالدولار (+ ربح / - خسارة)<input id="mjPnl" type="number" inputmode="decimal" step="0.01" placeholder="مثلاً 20 أو -10" required></label>
+   <label class="wide">ملاحظات الصفقة<textarea id="mjNotes" placeholder="علاش دخلت؟ واش احترمتي الخطة؟ شنو تعلمتي؟"></textarea></label>
+   <button class="btn wide" type="submit">حفظ الصفقة في الدفتر</button>
+  </form>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:18px">
+   <h3 class="section" style="margin:0">الصفقات المسجلة</h3><span class="hint" id="mjCount">0 صفقة</span>
+  </div>
+  <div id="manualJournalList"><div class="empty-history">مازال ما سجلتي حتى صفقة.</div></div>
+ </section>
+
  <div class="footer">AI GOLD ANALYZER · Prototype v0.3 · BiQuote OHLC + live tick · إشارات تعليمية فقط</div>
 </div>
 <nav class="app-nav" aria-label="التنقل الرئيسي">
@@ -878,5 +912,50 @@ $("liveLoad").addEventListener("click",loadLive);
  }
 })();
 </script>
+
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const key = "goldManualTradingJournal";
+ const read = () => { try { const x=JSON.parse(localStorage.getItem(key)||"[]"); return Array.isArray(x)?x:[]; } catch(_) { return []; } };
+ const write = rows => { try { localStorage.setItem(key,JSON.stringify(rows.slice(0,300))); } catch(_) { alert("ما قدرناش نحفظو الدفتر. مساحة التخزين ممكن تكون عامرة."); } };
+ const esc = v => String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const money = n => (Number(n)>0?"+":"")+Number(n).toFixed(2)+" $";
+ function render(){
+  const rows=read(),host=$("manualJournalList");
+  $("mjCount").textContent=rows.length+" صفقة";
+  if(!rows.length){host.innerHTML='<div class="empty-history">مازال ما سجلتي حتى صفقة.</div>';return;}
+  host.innerHTML=rows.map(x=>{
+   const n=Number(x.pnl),result=n>0?"ربح":n<0?"خسارة":"تعادل";
+   return '<article class="manual-record"><div><b class="'+(n>0?"profit":n<0?"loss":"")+'">'+esc(x.side)+' · '+esc(result)+' · '+esc(money(n))+'</b><small>التاريخ: '+esc(x.date)+'<br>الدخول: '+esc(x.entry)+' · الخروج: '+esc(x.exit)+' · اللوت: '+esc(x.lot||"—")+'</small>'+(x.notes?'<small>ملاحظات: '+esc(x.notes)+'</small>':'')+'</div><button type="button" data-delete="'+esc(x.id)+'" aria-label="حذف الصفقة">حذف</button></article>';
+  }).join("");
+  host.querySelectorAll("[data-delete]").forEach(btn=>btn.addEventListener("click",()=>{
+   if(!confirm("واش متأكد بغيتي تحذف هاد الصفقة من الدفتر؟"))return;
+   write(read().filter(x=>x.id!==btn.dataset.delete));render();
+  }));
+ }
+ const date=$("mjDate");
+ if(date)date.value=new Date().toLocaleDateString("en-CA");
+ $("manualJournalForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const row={
+   id:"trade-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),
+   date:$("mjDate").value,side:$("mjSide").value,
+   entry:Number($("mjEntry").value).toFixed(2),
+   exit:Number($("mjExit").value).toFixed(2),
+   lot:$("mjLot").value.trim(),
+   pnl:Number($("mjPnl").value).toFixed(2),
+   notes:$("mjNotes").value.trim(),
+   savedAt:new Date().toISOString()
+  };
+  if(!row.date||!Number.isFinite(Number(row.entry))||!Number.isFinite(Number(row.exit))||!Number.isFinite(Number(row.pnl))){alert("راجع المعلومات اللي دخلتي.");return;}
+  const rows=read();rows.unshift(row);write(rows);
+  $("mjEntry").value="";$("mjExit").value="";$("mjLot").value="";$("mjPnl").value="";$("mjNotes").value="";
+  render();
+ });
+ render();
+})();
+</script>
+
 </body>
 </html>
