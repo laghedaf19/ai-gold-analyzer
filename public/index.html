@@ -539,21 +539,6 @@ $("clearHistory").addEventListener("click",()=>{if(confirm("واش متأكد ت
 updateSessionClocks();setInterval(updateSessionClocks,30000);renderSignalHistory();
 
 
-function renderMarketMonitor(){
- if(!data.m5||!data.m5.length)return;
- const c=data.m5, last=c.at(-1), prev=c.at(-2), recent=c.slice(-20);
- const tr=c.slice(-15).map((x,i)=>{const p=c[c.length-16+i];return Math.max(x.high-x.low,Math.abs(x.high-(p?.close??x.close)),Math.abs(x.low-(p?.close??x.close)));});
- const atr=tr.reduce((a,v)=>a+v,0)/Math.max(1,tr.length);
- const move=last.close-last.open, range=Math.max(...recent.map(x=>x.high))-Math.min(...recent.map(x=>x.low));
- const ps=pivots(data.m15||[],2), hi=ps.highs.at(-1)?.p, lo=ps.lows.at(-1)?.p;
- $("marketMove").textContent=(move>=0?"+":"")+move.toFixed(2);
- $("marketMove").style.color=move>=0?"var(--green)":"var(--red)";
- $("marketAtr").textContent=atr.toFixed(2);
- $("marketHigh").textContent=hi==null?"—":hi.toFixed(2);
- $("marketLow").textContent=lo==null?"—":lo.toFixed(2);
- $("marketRange").textContent=range.toFixed(2);
- $("marketDataState").textContent="محدّثة";
-}
 function readPriceAlerts(){try{return JSON.parse(localStorage.getItem("goldPriceAlerts")||"[]")}catch(_){return[]}}
 function savePriceAlerts(list){try{localStorage.setItem("goldPriceAlerts",JSON.stringify(list))}catch(_){}}
 function renderPriceAlerts(){
@@ -607,7 +592,7 @@ async function loadLive(){
   status.textContent=`تم تحميل الشموع المغلقة: H4 ${data.h4.length} · M15 ${data.m15.length} · M5 ${data.m5.length}. ${quoteNote}`;
   $("dataInfo").textContent=`المصدر: BiQuote API · آخر شمعة M5: ${data.m5.at(-1).time||"غير معروف"} · التوقيت UTC`;
   analyze();
-  if(quotePrice!==null){$("price").textContent=quotePrice.toFixed(2);$("priceNote").textContent=quoteLabel;checkPriceAlerts(quotePrice);} renderMarketMonitor();
+  if(quotePrice!==null){$("price").textContent=quotePrice.toFixed(2);$("priceNote").textContent=quoteLabel;checkPriceAlerts(quotePrice);} 
  }catch(e){status.textContent="فشل تحميل البيانات: "+e.message+". تأكد من الاتصال أو جرّب لاحقاً.";$("dataInfo").textContent="لم يكتمل تحميل البيانات؛ لا توجد إشارة صالحة.";}
  finally{btn.disabled=false;btn.textContent="تحديث بيانات XAUUSD والتحليل";}
 }
