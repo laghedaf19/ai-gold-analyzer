@@ -206,6 +206,22 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 .detail-cell{background:#0b1728;border:1px solid #293d59;border-radius:11px;padding:10px}.detail-cell small{display:block;color:#a5b4c9;font-size:10px}.detail-cell b{display:block;margin-top:5px;font-size:13px;direction:ltr;text-align:right}
 .event-line{border-right:2px solid #c99b4b;padding:7px 11px;margin:7px 0;background:#17243a;border-radius:8px;font-size:12px}
 @media(min-width:760px){.bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(520px,90vw);border:1px solid #30435d;border-bottom:0;border-radius:17px 17px 0 0}}
+
+/* Market monitor, economic calendar and price alerts */
+.market-monitor-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.market-monitor-grid .metric{min-height:76px}
+.price-alert-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.price-alert-form label{display:grid;gap:5px;color:var(--muted);font-size:11px}
+.price-alert-form input,.price-alert-form select{width:100%;min-height:44px;border-radius:10px;border:1px solid #3a5271;background:#091525;color:#f4f7fc;padding:9px;font:inherit;direction:ltr}
+.price-alert-form .btn{margin:0;min-height:44px;padding:9px 14px}
+.price-alert-list{display:grid;gap:8px;margin-top:12px}
+.price-alert-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid #304660;border-radius:12px;background:#0b1728}
+.price-alert-row small{color:var(--muted)}
+.price-alert-row button{width:auto;margin:0;min-height:34px;padding:6px 10px}
+.alert-fired{color:#72e2b2;font-size:10px;font-weight:800}
+.news-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px;border:1px solid #3a5271;border-radius:12px;background:#0b1728;color:#f4c76e;text-decoration:none;font-weight:800}
+@media(max-width:500px){.market-monitor-grid{grid-template-columns:1fr 1fr}.price-alert-form{grid-template-columns:1fr 1fr}.price-alert-form .btn{grid-column:1/-1}}
+
 </style>
 </head>
 <body>
@@ -276,6 +292,41 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
    <div class="history-list" id="signalHistory"><div class="empty-history">مازال ما تسجلات حتى إشارة.</div></div>
   </section>
  </div>
+
+
+ <div class="two" style="margin-top:14px">
+  <section class="card" id="marketMonitorPanel">
+   <h2 class="section">مراقبة السوق</h2>
+   <p class="hint">مؤشرات محسوبة من الشموع المغلقة المحمّلة؛ ماشي توقع لاتجاه السعر.</p>
+   <div class="market-monitor-grid">
+    <div class="metric"><small>حركة آخر M5</small><strong id="marketMove">—</strong></div>
+    <div class="metric"><small>تذبذب ATR · M5</small><strong id="marketAtr">—</strong></div>
+    <div class="metric"><small>قمة M15 الأخيرة</small><strong id="marketHigh">—</strong></div>
+    <div class="metric"><small>قاع M15 الأخير</small><strong id="marketLow">—</strong></div>
+    <div class="metric"><small>نطاق آخر 20 شمعة M5</small><strong id="marketRange">—</strong></div>
+    <div class="metric"><small>حالة البيانات</small><strong id="marketDataState">في الانتظار</strong></div>
+   </div>
+  </section>
+  <section class="card" id="economicNewsPanel">
+   <h2 class="section">الأخبار الاقتصادية</h2>
+   <p class="note">تابع مواعيد الأخبار المؤثرة على الذهب، خصوصاً الدولار الأمريكي: التضخم، الوظائف، الفائدة وتصريحات الاحتياطي الفيدرالي.</p>
+   <a class="news-link" href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener noreferrer">
+    <span>فتح التقويم الاقتصادي ومواعيد الصدور</span><span>↗</span>
+   </a>
+   <p class="hint">التقويم يفتح في صفحة خارجية. راجع توقيت المغرب ودرجة أهمية الخبر قبل التداول؛ لا يتم عرض الأخبار داخل التطبيق حالياً.</p>
+  </section>
+ </div>
+ <section class="card alerts-panel" id="priceAlertsPanel" style="margin-top:14px">
+  <h2 class="section">تنبيهات الأسعار</h2>
+  <p class="hint">حدد مستوى XAUUSD. التطبيق يفحصه عند تحديث السعر، ويعرض إشعاراً إذا وصل السعر إليه. المراقبة التلقائية تحتاج تفعيل زر المراقبة وبقاء التطبيق مفتوحاً والإنترنت متوفراً.</p>
+  <div class="price-alert-form">
+   <label>السعر المستهدف<input id="priceAlertValue" type="number" inputmode="decimal" step="0.01" min="0" placeholder="مثال: 2650.00"></label>
+   <label>شرط التنبيه<select id="priceAlertCondition"><option value="above">عندما يصل أو يتجاوز السعر</option><option value="below">عندما يصل أو ينخفض تحته</option></select></label>
+   <button class="btn" id="addPriceAlert" type="button">إضافة التنبيه</button>
+  </div>
+  <div class="price-alert-list" id="priceAlertList"><div class="empty-history">مازال ما ضفتي حتى تنبيه.</div></div>
+  <div class="hint" id="priceAlertStatus" role="status">التنبيهات محفوظة على هاد الهاتف.</div>
+ </section>
 
  <section class="card alerts-panel" id="alertsPanel" style="margin-top:14px">
   <h2 class="section">إشعارات الهاتف والمراقبة</h2>
@@ -483,6 +534,55 @@ function analyze(){
 $("clearHistory").addEventListener("click",()=>{if(confirm("واش متأكد تمسح سجل الإشارات من هاد الهاتف؟")){localStorage.removeItem("goldSignalHistory");renderSignalHistory();}});
 updateSessionClocks();setInterval(updateSessionClocks,30000);renderSignalHistory();
 
+
+function renderMarketMonitor(){
+ if(!data.m5||!data.m5.length)return;
+ const c=data.m5, last=c.at(-1), prev=c.at(-2), recent=c.slice(-20);
+ const tr=c.slice(-15).map((x,i)=>{const p=c[c.length-16+i];return Math.max(x.high-x.low,Math.abs(x.high-(p?.close??x.close)),Math.abs(x.low-(p?.close??x.close)));});
+ const atr=tr.reduce((a,v)=>a+v,0)/Math.max(1,tr.length);
+ const move=last.close-last.open, range=Math.max(...recent.map(x=>x.high))-Math.min(...recent.map(x=>x.low));
+ const ps=pivots(data.m15||[],2), hi=ps.highs.at(-1)?.p, lo=ps.lows.at(-1)?.p;
+ $("marketMove").textContent=(move>=0?"+":"")+move.toFixed(2);
+ $("marketMove").style.color=move>=0?"var(--green)":"var(--red)";
+ $("marketAtr").textContent=atr.toFixed(2);
+ $("marketHigh").textContent=hi==null?"—":hi.toFixed(2);
+ $("marketLow").textContent=lo==null?"—":lo.toFixed(2);
+ $("marketRange").textContent=range.toFixed(2);
+ $("marketDataState").textContent="محدّثة";
+}
+function readPriceAlerts(){try{return JSON.parse(localStorage.getItem("goldPriceAlerts")||"[]")}catch(_){return[]}}
+function savePriceAlerts(list){try{localStorage.setItem("goldPriceAlerts",JSON.stringify(list))}catch(_){}}
+function renderPriceAlerts(){
+ const host=$("priceAlertList"),list=readPriceAlerts();if(!host)return;
+ host.innerHTML=list.length?list.map(a=>'<div class="price-alert-row"><div><b>'+Number(a.price).toFixed(2)+'</b><br><small>'+(a.condition==="above"?"السعر يصل أو يتجاوز":"السعر يصل أو ينخفض تحت")+'</small> '+(a.fired?'<div class="alert-fired">تم تفعيل التنبيه</div>':'')+'</div><button class="btn secondary" type="button" data-alert-id="'+a.id+'">حذف</button></div>').join(""):'<div class="empty-history">مازال ما ضفتي حتى تنبيه.</div>';
+ host.querySelectorAll("button[data-alert-id]").forEach(b=>b.addEventListener("click",()=>{savePriceAlerts(readPriceAlerts().filter(a=>a.id!==b.dataset.alertId));renderPriceAlerts()}));
+}
+function checkPriceAlerts(price){
+ if(!Number.isFinite(price))return;
+ const list=readPriceAlerts();let changed=false;
+ for(const a of list){
+  if(a.fired)continue;
+  const hit=a.condition==="above"?price>=a.price:price<=a.price;
+  if(!hit)continue;
+  a.fired=true;changed=true;
+  const title="تنبيه سعر الذهب XAUUSD";
+  const body="وصل السعر إلى "+price.toFixed(2)+" · المستوى المحدد "+Number(a.price).toFixed(2);
+  $("priceAlertStatus").textContent=body;
+  if("Notification" in window&&Notification.permission==="granted"){
+   try{new Notification(title,{body,icon:"/icons/icon-192.png"})}catch(_){}
+  }
+ }
+ if(changed){savePriceAlerts(list);renderPriceAlerts();}
+}
+$("addPriceAlert").addEventListener("click",()=>{
+ const price=Number($("priceAlertValue").value),condition=$("priceAlertCondition").value;
+ if(!Number.isFinite(price)||price<=0){$("priceAlertStatus").textContent="دخل سعر صحيح أكبر من صفر.";return;}
+ const list=readPriceAlerts();list.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),price,condition,fired:false});
+ savePriceAlerts(list);$("priceAlertValue").value="";renderPriceAlerts();
+ $("priceAlertStatus").textContent="تزاد التنبيه. فعّل المراقبة باش يتفحص السعر تلقائياً.";
+});
+renderPriceAlerts();
+
 async function loadLive(){
  const btn=$("liveLoad"),status=$("liveStatus");btn.disabled=true;btn.textContent="جاري تحميل بيانات الذهب...";
  status.textContent="كنجيبو الشموع المغلقة من BiQuote...";
@@ -502,7 +602,7 @@ async function loadLive(){
   status.textContent=`تم تحميل الشموع المغلقة: H4 ${data.h4.length} · M15 ${data.m15.length} · M5 ${data.m5.length}. ${quoteNote}`;
   $("dataInfo").textContent=`المصدر: BiQuote API · آخر شمعة M5: ${data.m5.at(-1).time||"غير معروف"} · التوقيت UTC`;
   analyze();
-  if(quotePrice!==null){$("price").textContent=quotePrice.toFixed(2);$("priceNote").textContent=quoteLabel;}
+  if(quotePrice!==null){$("price").textContent=quotePrice.toFixed(2);$("priceNote").textContent=quoteLabel;checkPriceAlerts(quotePrice);} renderMarketMonitor();
  }catch(e){status.textContent="فشل تحميل البيانات: "+e.message+". تأكد من الاتصال أو جرّب لاحقاً.";$("dataInfo").textContent="لم يكتمل تحميل البيانات؛ لا توجد إشارة صالحة.";}
  finally{btn.disabled=false;btn.textContent="تحديث بيانات XAUUSD والتحليل";}
 }
