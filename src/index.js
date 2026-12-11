@@ -230,14 +230,18 @@ async function monitor(env) {
   if (signal.side === "WAIT") return;
   const key = `${signal.side}:${signal.sweepTime}:${signal.sweepLevel}:${signal.cisdTime}`;
   if (key === previous) return;
-  const risk = Math.abs(Number(signal.entry) - Number(signal.sl));
+  const entry = Number(signal.entry);
+  const stop = Number(signal.sl);
+  const risk = Math.abs(entry - stop);
   const direction = signal.side === "BUY" ? 1 : -1;
-  const tp1 = Number(signal.entry) + direction * risk;
-  const tp2 = Number(signal.entry) + direction * risk * 2;
-  const tp3 = Number(signal.entry) + direction * risk * 3;
+  // Match the three targets already used by the app's signal-history tracker.
+  const targets = [entry + direction * risk, entry + direction * risk * 1.5, entry + direction * risk * 2];
+  // The app's existing XAUUSD pip convention is 0.01 price = 1 pip.
+  const pips = distance => Math.round(Math.abs(distance) * 100);
+  const price = value => value.toFixed(2);
   const sent = await sendFcm(env, {
     title: `AI GOLD ANALYZER · ${signal.side} · ${signal.grade}`,
-    body: `الدخول: ${Number(signal.entry).toFixed(2)} | SL: ${Number(signal.sl).toFixed(2)} (المخاطرة السعرية: ${risk.toFixed(2)}) | TP1 (1R): ${tp1.toFixed(2)} | TP2 (2R): ${tp2.toFixed(2)} | TP3 (3R): ${tp3.toFixed(2)} | الاتجاه H4: ${signal.bias}`
+    body: `الدخول: ${price(entry)} | SL: ${pips(entry - stop)} Pips · ${price(stop)} | TP1: ${pips(targets[0] - entry)} Pips · ${price(targets[0])} | TP2: ${pips(targets[1] - entry)} Pips · ${price(targets[1])} | TP3: ${pips(targets[2] - entry)} Pips · ${price(targets[2])} | الاتجاه H4: ${signal.bias}`
   });
   await env.STATE.put("last-signal-key", key);
   console.log(`Signal ${signal.side}; native notifications sent: ${sent}`);
