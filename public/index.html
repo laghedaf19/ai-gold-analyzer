@@ -577,6 +577,7 @@ function checkPriceAlerts(price){
 $("addPriceAlert").addEventListener("click",async()=>{
  const price=Number($("priceAlertValue").value),condition=$("priceAlertCondition").value;
  if(!Number.isFinite(price)||price<=0){$("priceAlertStatus").textContent="دخل سعر صحيح أكبر من صفر.";return;}
+ if("Notification" in window&&Notification.permission==="default"){try{await Notification.requestPermission()}catch(_){}}
  const list=readPriceAlerts();list.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),price,condition,fired:false});
  savePriceAlerts(list);$("priceAlertValue").value="";renderPriceAlerts();
  $("priceAlertStatus").textContent="تزاد التنبيه. فعّل المراقبة باش يتفحص السعر تلقائياً.";
