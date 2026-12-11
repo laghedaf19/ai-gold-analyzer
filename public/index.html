@@ -698,7 +698,9 @@ $("liveLoad").addEventListener("click",loadLive);
  historyView.insertAdjacentHTML("afterbegin",
    '<section class="card"><h2 class="section">سجل الإشارات ونتائجها</h2><p class="journal-note">كل إشارة كتتبع من بعد شمعة الدخول: TP1 كيسجل 50% من الكمية، TP2 كيسجل 25% إضافية، وTP3 كيكمل الهدف. الضغط على أي إشارة كيعرض التسلسل بالتفصيل.</p></section>');
  statsView.innerHTML =
-   '<section class="card"><h2 class="section">إحصائيات الأداء</h2><p class="journal-note">الإحصائيات محسوبة من الإشارات المسجلة على هاد الهاتف، حسب الشموع المغلقة المتاحة.</p><div class="stat-grid"><div class="stat-box"><small>مجموع الإشارات</small><strong id="statTotal">0</strong></div><div class="stat-box"><small>أهداف كاملة TP3</small><strong id="statWins">0</strong></div><div class="stat-box"><small>وقف قبل أي هدف</small><strong id="statLosses">0</strong></div><div class="stat-box"><small>ربح جزئي ثم SL</small><strong id="statPartial">0</strong></div><div class="stat-box"><small>ما زالت مفتوحة</small><strong id="statOpen">0</strong></div><div class="stat-box"><small>مجموع النتيجة (R)</small><strong id="statR">0.00R</strong></div></div><div class="hint" id="statWinRate">نسبة الوصول إلى هدف واحد أو أكثر: —</div></section>';
+   '<section class="card"><h2 class="section">إحصائيات الأداء</h2><p class="journal-note">الإحصائيات محسوبة من الإشارات المتتبعة على هاد الهاتف، حسب الشموع المغلقة المتاحة. النتائج التاريخية كتحتاج بيانات كافية وما كتضمنش نفس الأداء مستقبلاً.</p><div class="stat-grid"><div class="stat-box"><small>مجموع الإشارات</small><strong id="statTotal">0</strong></div><div class="stat-box"><small>أهداف كاملة TP3</small><strong id="statWins">0</strong></div><div class="stat-box"><small>وقف قبل أي هدف</small><strong id="statLosses">0</strong></div><div class="stat-box"><small>ربح جزئي ثم SL</small><strong id="statPartial">0</strong></div><div class="stat-box"><small>ما زالت مفتوحة</small><strong id="statOpen">0</strong></div><div class="stat-box"><small>مجموع النتيجة (R)</small><strong id="statR">0.00R</strong></div></div><div class="hint" id="statWinRate">نسبة الوصول إلى هدف واحد أو أكثر: —</div></section>
+   <section class="card"><h2 class="section">مقارنة BUY و SELL</h2><div class="stat-grid"><div class="stat-box"><small>BUY · نسبة الإشارات الرابحة</small><strong id="buyWinRate">—</strong><small id="buyRecord">0 إشارة مغلقة</small></div><div class="stat-box"><small>SELL · نسبة الإشارات الرابحة</small><strong id="sellWinRate">—</strong><small id="sellRecord">0 إشارة مغلقة</small></div><div class="stat-box"><small>متوسط الربح (R)</small><strong id="avgWinR">—</strong></div><div class="stat-box"><small>متوسط الخسارة (R)</small><strong id="avgLossR">—</strong></div><div class="stat-box"><small>Profit Factor</small><strong id="profitFactor">—</strong></div><div class="stat-box"><small>الإشارات المغلقة المحسوبة</small><strong id="closedCount">0</strong></div></div></section>
+   <section class="card"><h2 class="section">أفضل توقيت للإشارات</h2><p class="journal-note">حسب ساعة تسجيل الإشارة بتوقيت المغرب، وليس ساعة إغلاق الصفقة.</p><div class="stat-box"><small>أفضل ساعة حسب النتائج</small><strong id="bestHour">—</strong><small id="bestHourDetail">خاصنا إشارات مغلقة أكثر باش نحددوا التوقيت</small></div><div id="hourBreakdown" class="journal-note"></div></section>';
  wrap.appendChild(historyView);
  wrap.appendChild(statsView);
 
@@ -820,17 +822,48 @@ $("liveLoad").addEventListener("click",loadLive);
    backdrop.classList.add("open");
  }
  function renderStats() {
-   const list=read(),tracked=list.filter(x=>x.status);
-   const total=list.length,wins=tracked.filter(x=>x.filled>0).length;
+   const list=read(),tracked=list.filter(x=>x.status&&x.status!=="LEGACY");
+   const closed=tracked.filter(x=>["SL","PARTIAL_SL","TP3"].includes(x.status));
+   const wins=tracked.filter(x=>Number(x.filled)>0).length;
    const losses=tracked.filter(x=>x.status==="SL").length;
    const partial=tracked.filter(x=>x.status==="PARTIAL_SL").length;
    const open=tracked.filter(x=>x.status==="OPEN").length;
    const full=tracked.filter(x=>x.status==="TP3").length;
-   const r=tracked.reduce((a,x)=>a+Number(x.realizedR||0),0);
+   const r=closed.reduce((a,x)=>a+Number(x.realizedR||0),0);
+   const positive=closed.map(x=>Number(x.realizedR||0)).filter(v=>v>0);
+   const negative=closed.map(x=>Number(x.realizedR||0)).filter(v=>v<0);
+   const grossProfit=positive.reduce((a,v)=>a+v,0),grossLoss=Math.abs(negative.reduce((a,v)=>a+v,0));
+   const avgWin=positive.length?grossProfit/positive.length:null;
+   const avgLoss=negative.length?grossLoss/negative.length:null;
    const set=(id,v)=>{const el=$(id);if(el)el.textContent=v;};
-   set("statTotal",total);set("statWins",full);set("statLosses",losses);set("statPartial",partial);set("statOpen",open);set("statR",r.toFixed(2)+"R");
-   set("statWinRate", "نسبة الوصول إلى هدف واحد أو أكثر: "+(tracked.length?Math.round(wins/tracked.length*100):0)+"% · الإشارات القديمة غير المتتبعة لا تدخل في الحساب.");
+   const fmt=v=>Number(v).toFixed(2)+"R";
+   set("statTotal",totalSafe(list));set("statWins",full);set("statLosses",losses);set("statPartial",partial);set("statOpen",open);set("statR",r.toFixed(2)+"R");
+   set("statWinRate","نسبة الوصول إلى هدف واحد أو أكثر: "+(tracked.length?Math.round(wins/tracked.length*100):0)+"% · الإشارات القديمة غير المتتبعة لا تدخل في الحساب.");
+   for(const side of ["BUY","SELL"]){
+     const rows=closed.filter(x=>x.side===side),good=rows.filter(x=>Number(x.realizedR||0)>0).length;
+     set(side==="BUY"?"buyWinRate":"sellWinRate",rows.length?Math.round(good/rows.length*100)+"%":"—");
+     set(side==="BUY"?"buyRecord":"sellRecord",rows.length+" إشارة مغلقة");
+   }
+   set("avgWinR",avgWin===null?"—":fmt(avgWin));
+   set("avgLossR",avgLoss===null?"—":"-"+fmt(avgLoss));
+   set("profitFactor",grossLoss? (grossProfit/grossLoss).toFixed(2):grossProfit?"∞":"—");
+   set("closedCount",closed.length);
+   const byHour={};
+   for(const x of closed){
+     const stamp=Date.parse(x.signalTime||"");
+     if(!Number.isFinite(stamp))continue;
+     const hour=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Casablanca",hour:"2-digit",hourCycle:"h23"}).format(new Date(stamp));
+     (byHour[hour]??=[]).push(Number(x.realizedR||0));
+   }
+   const hours=Object.entries(byHour).map(([hour,vals])=>({hour,vals,count:vals.length,avg:vals.reduce((a,v)=>a+v,0)/vals.length,total:vals.reduce((a,v)=>a+v,0)})).filter(x=>x.count>=2).sort((a,b)=>b.avg-a.avg);
+   if(hours.length){
+     const best=hours[0];set("bestHour",best.hour+":00 – "+String((Number(best.hour)+1)%24).padStart(2,"0")+":00");
+     set("bestHourDetail",best.count+" صفقات مغلقة · متوسط "+fmt(best.avg)+" لكل إشارة");
+   } else {set("bestHour","بيانات غير كافية");set("bestHourDetail","خاص جوج إشارات مغلقة على الأقل فنفس الساعة");}
+   const hourHost=$("hourBreakdown");
+   if(hourHost)hourHost.innerHTML=Object.entries(byHour).sort((a,b)=>a[0].localeCompare(b[0])).map(([h,vals])=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #293d59"><span>'+safe(h)+':00 · '+vals.length+' إشارات</span><b>'+safe(fmt(vals.reduce((a,v)=>a+v,0)/vals.length))+'</b></div>').join("")||"مازال ما كايناش نتائج مغلقة بتوقيت صالح.";
  }
+ function totalSafe(list){return list.length;}
  window.renderJournal=renderJournal;
  window.renderStats=renderStats;
  renderJournal();renderStats();
