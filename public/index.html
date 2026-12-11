@@ -135,7 +135,7 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
  .brand h1{font-size:16px}.brand p{font-size:8px}
  .logo{width:43px;height:43px}
  .grid{display:flex;flex-direction:column;gap:12px}
- .market-panel{order:2;width:100%}
+ .market-panel{order:0;width:100%}
  .signal-panel{order:1;width:100%}
  .card{padding:14px;border-radius:17px}
  .price{font-size:31px}
@@ -233,6 +233,16 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 @media(min-width:821px){.quick-tools{flex-wrap:wrap;overflow:visible}.quick-tools a:hover{transform:translateY(-2px);border-color:#9c7940}}
 @media(max-width:500px){.quick-tools-wrap{margin-left:-10px!important;margin-right:-10px!important;padding-left:10px!important;padding-right:10px!important}.quick-tools a{min-height:37px;padding:7px 11px;font-size:10px}}
 
+
+/* Five independent app sections: compact phone navigation */
+.bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.bottom-nav button{font-size:10px;min-width:0;padding:8px 2px}
+.bottom-nav button span:last-child{white-space:nowrap;font-size:9px}
+.page-view{min-height:55vh}
+.quick-access-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:13px}
+.quick-access-grid button{min-height:62px;border:1px solid #344b68;border-radius:13px;background:linear-gradient(145deg,#172941,#0d192a);color:#e8eef7;font:800 12px system-ui;padding:10px}
+.quick-access-grid button span{display:block;color:#f4c76e;font-size:17px;margin-bottom:4px}
+@media(max-width:360px){.bottom-nav button span:last-child{font-size:8px}.bottom-nav button span:first-child{font-size:16px}}
 </style>
 </head>
 <body>
@@ -266,7 +276,6 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
     <div class="level"><span>STOP LOSS</span><b id="sl">—</b></div>
     <div class="level"><span>TAKE PROFIT</span><b id="tp">—</b></div>
    </div>
-   <div class="warning">نسخة تجريبية: لا تعتمد على الإشارة للتداول الحقيقي. لا تُرسل أوامر إلى FTMO أو MT5، ومصدر السعر قد يختلف عن وسيطك. اكتمال شروط الدخول لا يضمن نجاح الصفقة؛ H4 سياق منفصل ودرجة الإشارة تعتمد على توافقه.</div>
    <h2 class="section" style="margin-top:18px">ICT CHECKLIST</h2>
    <div class="steps" id="checklist">
     <div class="step"><span class="name">اتجاه H4</span><span class="status">WAITING</span></div>
@@ -306,18 +315,7 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 
 
  <div class="two" style="margin-top:14px">
-  <section class="card" id="marketMonitorPanel">
-   <h2 class="section">مراقبة السوق</h2>
-   <p class="hint">مؤشرات محسوبة من الشموع المغلقة المحمّلة؛ ماشي توقع لاتجاه السعر.</p>
-   <div class="market-monitor-grid">
-    <div class="metric"><small>حركة آخر M5</small><strong id="marketMove">—</strong></div>
-    <div class="metric"><small>تذبذب ATR · M5</small><strong id="marketAtr">—</strong></div>
-    <div class="metric"><small>قمة M15 الأخيرة</small><strong id="marketHigh">—</strong></div>
-    <div class="metric"><small>قاع M15 الأخير</small><strong id="marketLow">—</strong></div>
-    <div class="metric"><small>نطاق آخر 20 شمعة M5</small><strong id="marketRange">—</strong></div>
-    <div class="metric"><small>حالة البيانات</small><strong id="marketDataState">في الانتظار</strong></div>
-   </div>
-  </section>
+
   <section class="card" id="economicNewsPanel">
    <h2 class="section">الأخبار الاقتصادية</h2>
    <p class="note">تابع مواعيد الأخبار المؤثرة على الذهب، خصوصاً الدولار الأمريكي: التضخم، الوظائف، الفائدة وتصريحات الاحتياطي الفيدرالي.</p>
@@ -360,11 +358,6 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
  </div>
  <div class="footer">AI GOLD ANALYZER · Prototype v0.3 · BiQuote OHLC + live tick · إشارات تعليمية فقط</div>
 </div>
-<nav class="app-nav" aria-label="التنقل الرئيسي">
- <a href="#marketPanel"><span>◈</span>السوق</a>
- <a href="#signalPanel"><span>◎</span>الإشارة</a>
- <a href="#alertsPanel"><span>♧</span>التنبيهات</a>
-</nav>
 <script>
 const $=id=>document.getElementById(id);
 let data={h4:null,m15:null,m5:null};
@@ -764,32 +757,61 @@ $("liveLoad").addEventListener("click",loadLive);
  const statsView = document.createElement("main");
  statsView.id = "statsPage";
  statsView.className = "page-view";
- const historyPanel = $("historyPanel");
- if (historyPanel) {
-   const oldParent = historyPanel.parentElement;
-   historyView.appendChild(historyPanel);
-   if (oldParent && oldParent.classList.contains("two") && !oldParent.children.length) oldParent.remove();
- }
+ const newsView = document.createElement("main");
+ newsView.id = "newsPage";
+ newsView.className = "page-view";
+ const toolsView = document.createElement("main");
+ toolsView.id = "toolsPage";
+ toolsView.className = "page-view";
+
+ const movePanel = (id,target) => {
+   const panel=$(id);
+   if(!panel)return;
+   const oldParent=panel.parentElement;
+   target.appendChild(panel);
+   if(oldParent && oldParent.classList.contains("two") && !oldParent.children.length) oldParent.remove();
+ };
+ movePanel("historyPanel",historyView);
+ movePanel("economicNewsPanel",newsView);
+ movePanel("priceAlertsPanel",newsView);
+ movePanel("alertsPanel",newsView);
+ movePanel("sessionsPanel",toolsView);
+ movePanel("dataPanel",toolsView);
+
  historyView.insertAdjacentHTML("afterbegin",
    '<section class="card"><h2 class="section">سجل الإشارات ونتائجها</h2><p class="journal-note">كل إشارة كتتبع من بعد شمعة الدخول: TP1 كيسجل 50% من الكمية، TP2 كيسجل 25% إضافية، وTP3 كيكمل الهدف. الضغط على أي إشارة كيعرض التسلسل بالتفصيل.</p></section>');
  statsView.innerHTML = `<section class="card"><h2 class="section">إحصائيات الأداء</h2><p class="journal-note">الإحصائيات محسوبة من الإشارات المتتبعة على هاد الهاتف، حسب الشموع المغلقة المتاحة. النتائج التاريخية كتحتاج بيانات كافية وما كتضمنش نفس الأداء مستقبلاً.</p><div class="stat-grid"><div class="stat-box"><small>مجموع الإشارات</small><strong id="statTotal">0</strong></div><div class="stat-box"><small>أهداف كاملة TP3</small><strong id="statWins">0</strong></div><div class="stat-box"><small>وقف قبل أي هدف</small><strong id="statLosses">0</strong></div><div class="stat-box"><small>ربح جزئي ثم SL</small><strong id="statPartial">0</strong></div><div class="stat-box"><small>ما زالت مفتوحة</small><strong id="statOpen">0</strong></div><div class="stat-box"><small>مجموع النتيجة (R)</small><strong id="statR">0.00R</strong></div></div><div class="hint" id="statWinRate">نسبة الوصول إلى هدف واحد أو أكثر: —</div></section>
    <section class="card"><h2 class="section">مقارنة BUY و SELL</h2><div class="stat-grid"><div class="stat-box"><small>BUY · نسبة الإشارات الرابحة</small><strong id="buyWinRate">—</strong><small id="buyRecord">0 إشارة مغلقة</small></div><div class="stat-box"><small>SELL · نسبة الإشارات الرابحة</small><strong id="sellWinRate">—</strong><small id="sellRecord">0 إشارة مغلقة</small></div><div class="stat-box"><small>متوسط الربح (R)</small><strong id="avgWinR">—</strong></div><div class="stat-box"><small>متوسط الخسارة (R)</small><strong id="avgLossR">—</strong></div><div class="stat-box"><small>Profit Factor</small><strong id="profitFactor">—</strong></div><div class="stat-box"><small>الإشارات المغلقة المحسوبة</small><strong id="closedCount">0</strong></div></div></section>
    <section class="card"><h2 class="section">أفضل توقيت للإشارات</h2><p class="journal-note">حسب ساعة تسجيل الإشارة بتوقيت المغرب، وليس ساعة إغلاق الصفقة.</p><div class="stat-box"><small>أفضل ساعة حسب النتائج</small><strong id="bestHour">—</strong><small id="bestHourDetail">خاصنا إشارات مغلقة أكثر باش نحددوا التوقيت</small></div><div id="hourBreakdown" class="journal-note"></div></section>`;
+ toolsView.insertAdjacentHTML("afterbegin",
+   '<section class="card"><h2 class="section">وصول سريع لكل أدوات التطبيق</h2><div class="quick-access-grid"><button data-go="marketPanel"><span>◈</span>مبيان التداول</button><button data-go="signalPanel"><span>◎</span>تحليل وإشارة الذهب</button><button data-go="newsPage"><span>♧</span>الأخبار والتنبيهات</button><button data-go="historyPage"><span>▤</span>سجل الإشارات</button><button data-go="statsPage"><span>▥</span>الإحصائيات</button></div></section>');
  wrap.appendChild(historyView);
  wrap.appendChild(statsView);
+ wrap.appendChild(newsView);
+ wrap.appendChild(toolsView);
 
  const nav = document.createElement("nav");
  nav.className = "bottom-nav";
- nav.innerHTML = '<button class="active" data-page="homePage"><span>⌂</span><span>الرئيسية</span></button><button data-page="historyPage"><span>▤</span><span>سجل الإشارات</span></button><button data-page="statsPage"><span>▥</span><span>الإحصائيات</span></button>';
+ nav.innerHTML = '<button class="active" data-page="homePage"><span>⌂</span><span>الرئيسية</span></button><button data-page="historyPage"><span>▤</span><span>السجل</span></button><button data-page="statsPage"><span>▥</span><span>الإحصائيات</span></button><button data-page="newsPage"><span>♧</span><span>الأخبار</span></button><button data-page="toolsPage"><span>☷</span><span>وصول سريع</span></button>';
  document.body.appendChild(nav);
- const views = [home,historyView,statsView];
+ const views = [home,historyView,statsView,newsView,toolsView];
+ const showPage = id => {
+   views.forEach(v=>v.classList.toggle("active",v.id===id));
+   nav.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
+   if(id==="historyPage") renderJournal();
+   if(id==="statsPage") renderStats();
+   window.scrollTo({top:0,behavior:"smooth"});
+ };
  nav.addEventListener("click", e => {
    const btn=e.target.closest("button[data-page]"); if(!btn)return;
-   views.forEach(v=>v.classList.toggle("active",v.id===btn.dataset.page));
-   nav.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b===btn));
-   if(btn.dataset.page==="historyPage") renderJournal();
-   if(btn.dataset.page==="statsPage") renderStats();
-   window.scrollTo({top:0,behavior:"smooth"});
+   showPage(btn.dataset.page);
+ });
+ toolsView.addEventListener("click",e=>{
+   const btn=e.target.closest("button[data-go]");if(!btn)return;
+   const target=btn.dataset.go;
+   if(["homePage","historyPage","statsPage","newsPage","toolsPage"].includes(target)){showPage(target);return;}
+   showPage("homePage");
+   setTimeout(()=>$(target)?.scrollIntoView({behavior:"smooth",block:"start"}),80);
  });
 
  const backdrop=document.createElement("div");
@@ -954,50 +976,9 @@ $("liveLoad").addEventListener("click",loadLive);
 })();
 </script>
 
-<script>
-(() => {
-  const home = document.getElementById('homePage');
-  if (!home || home.querySelector('.quick-tools-wrap')) return;
-  const items = [
-    ['marketPanel','السوق والشارت'],
-    ['sessionsPanel','الجلسات'],
-    ['marketMonitorPanel','مراقبة السوق'],
-    ['economicNewsPanel','الأخبار الاقتصادية'],
-    ['priceAlertsPanel','تنبيهات الأسعار'],
-    ['alertsPanel','إشعارات الهاتف'],
-    ['dataPanel','مصدر البيانات']
-  ];
-  const wrap = document.createElement('div');
-  wrap.className = 'quick-tools-wrap';
-  wrap.innerHTML = '<div class="quick-tools-label">وصول سريع لكل أدوات التطبيق</div>';
-  const nav = document.createElement('nav');
-  nav.className = 'quick-tools';
-  nav.setAttribute('aria-label','التنقل السريع بين أدوات التطبيق');
-  for (const [id,label] of items) {
-    const target = document.getElementById(id);
-    if (!target) continue;
-    const link = document.createElement('a');
-    link.href = '#' + id;
-    link.textContent = label;
-    link.addEventListener('click', event => {
-      event.preventDefault();
-      target.scrollIntoView({behavior:'smooth',block:'start'});
-    });
-    nav.appendChild(link);
-  }
-  wrap.appendChild(nav);
-  home.insertBefore(wrap, home.firstChild);
-})();
-</script>
 
 
-<script>
-(() => {
-  // Remove the market-monitor section and its quick-navigation shortcut.
-  document.getElementById('marketMonitorPanel')?.remove();
-  document.querySelectorAll('.quick-tools a[href="#marketMonitorPanel"]').forEach(link => link.remove());
-})();
-</script>
+
 
 </body>
 </html>
