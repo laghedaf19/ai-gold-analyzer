@@ -6,92 +6,194 @@ import android.app.NotificationManager;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.webkit.WebChromeClient;
 import android.webkit.JavascriptInterface;
 import android.content.Intent;
 import android.provider.Settings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.os.Handler;
-import android.os.Looper;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.api.ApiException;
 import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.GoogleAuthProvider;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 public class MainActivity extends AppCompatActivity {
     private static final String SITE_URL = "https://ai-gold-analyzer.laghedaf19.workers.dev/";
-    private static final long SPLASH_DURATION_MS = 3000;
+    private static final int GOOGLE_SIGN_IN_REQUEST = 701;
     private WebView webView;
+    private FirebaseAuth auth;
+    private GoogleSignInClient googleSignInClient;
+    private Button googleButton;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(5, 8, 14));
         getWindow().setNavigationBarColor(Color.rgb(5, 8, 14));
-        setupNotifications();
         FirebaseApp.initializeApp(this);
-        FirebaseMessaging.getInstance().getToken()
-            .addOnSuccessListener(token -> FcmTokenRegistrar.register(getApplicationContext(), token));
-        showWelcomeScreen();
+        auth = FirebaseAuth.getInstance();
+        setupNotifications();
+
+        if (auth.getCurrentUser() != null) {
+            registerPushToken();
+            openAnalyzer();
+        } else {
+            showLoginScreen();
+        }
     }
 
-    private void showWelcomeScreen() {
+    private void showLoginScreen() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
-        root.setPadding(dp(28), dp(32), dp(28), dp(32));
+        root.setPadding(dp(28), dp(30), dp(28), dp(30));
         root.setBackgroundColor(Color.rgb(5, 8, 14));
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_launcher);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(220), dp(220));
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(142), dp(142));
         logoParams.gravity = Gravity.CENTER;
         root.addView(logo, logoParams);
 
         TextView title = new TextView(this);
         title.setText("AI GOLD ANALYZER");
-        title.setTextColor(Color.rgb(238, 190, 67));
-        title.setTextSize(27);
+        title.setTextColor(Color.rgb(244, 199, 110));
+        title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
-        title.setLetterSpacing(0.06f);
+        title.setLetterSpacing(0.04f);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        titleParams.topMargin = dp(22);
+        titleParams.topMargin = dp(20);
         root.addView(title, titleParams);
 
-        TextView slogan = new TextView(this);
-        slogan.setText("Trade with Precision.\nThink with Intelligence.\nMaster the Gold Market.");
-        slogan.setTextColor(Color.WHITE);
-        slogan.setTextSize(17);
-        slogan.setGravity(Gravity.CENTER);
-        slogan.setLineSpacing(dp(5), 1.0f);
-        LinearLayout.LayoutParams sloganParams = new LinearLayout.LayoutParams(
+        TextView subtitle = new TextView(this);
+        subtitle.setText("مرحبا بك\nسجّل الدخول للولوج إلى منصة تحليل الذهب");
+        subtitle.setTextColor(Color.rgb(205, 216, 231));
+        subtitle.setTextSize(15);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setLineSpacing(dp(7), 1.0f);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        sloganParams.topMargin = dp(16);
-        root.addView(slogan, sloganParams);
+        subtitleParams.topMargin = dp(13);
+        root.addView(subtitle, subtitleParams);
 
-        TextView footer = new TextView(this);
-        footer.setText("SMART MONEY CONCEPTS  •  XAUUSD");
-        footer.setTextColor(Color.rgb(190, 155, 70));
-        footer.setTextSize(11);
-        footer.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(
+        googleButton = new Button(this);
+        googleButton.setText("المتابعة باستخدام Google");
+        googleButton.setTextColor(Color.rgb(20, 23, 29));
+        googleButton.setTextSize(15);
+        googleButton.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        googleButton.setAllCaps(false);
+        GradientDrawable buttonBg = new GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{Color.rgb(255, 224, 154), Color.rgb(211, 160, 75)});
+        buttonBg.setCornerRadius(dp(14));
+        googleButton.setBackground(buttonBg);
+        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
+        buttonParams.topMargin = dp(30);
+        root.addView(googleButton, buttonParams);
+        googleButton.setOnClickListener(v -> startGoogleSignIn());
+
+        TextView privacy = new TextView(this);
+        privacy.setText("دخول آمن عبر حساب Google · لا نطلب كلمة مرور Google منك");
+        privacy.setTextColor(Color.rgb(133, 151, 176));
+        privacy.setTextSize(11);
+        privacy.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams privacyParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        footerParams.topMargin = dp(34);
-        root.addView(footer, footerParams);
+        privacyParams.topMargin = dp(18);
+        root.addView(privacy, privacyParams);
 
         setContentView(root);
-        new Handler(Looper.getMainLooper()).postDelayed(this::openAnalyzer, SPLASH_DURATION_MS);
+    }
+
+    private void startGoogleSignIn() {
+        int clientIdResource = getResources().getIdentifier(
+            "default_web_client_id", "string", getPackageName());
+        if (clientIdResource == 0) {
+            Toast.makeText(this,
+                "خاص تفعيل Google فـ Firebase وإضافة OAuth Web Client ID أولاً.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        String webClientId = getString(clientIdResource);
+        if (webClientId.trim().isEmpty() || webClientId.startsWith("REPLACE")) {
+            Toast.makeText(this,
+                "إعداد Google OAuth مازال ناقص فـ Firebase.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        GoogleSignInOptions options = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(webClientId)
+            .requestEmail()
+            .build();
+        googleSignInClient = GoogleSignIn.getClient(this, options);
+        googleButton.setEnabled(false);
+        googleButton.setText("جاري فتح Google...");
+        startActivityForResult(googleSignInClient.getSignInIntent(), GOOGLE_SIGN_IN_REQUEST);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != GOOGLE_SIGN_IN_REQUEST) return;
+        try {
+            GoogleSignInAccount account = GoogleSignIn.getSignedInAccountFromIntent(data)
+                .getResult(ApiException.class);
+            if (account == null || account.getIdToken() == null) {
+                throw new IllegalStateException("Google did not return an ID token");
+            }
+            AuthCredential credential = GoogleAuthProvider.getCredential(account.getIdToken(), null);
+            auth.signInWithCredential(credential).addOnCompleteListener(this, task -> {
+                if (task.isSuccessful()) {
+                    registerPushToken();
+                    openAnalyzer();
+                } else {
+                    resetGoogleButton();
+                    Toast.makeText(this, "تعذر تسجيل الدخول. راجع إعدادات Firebase وحاول مجدداً.",
+                        Toast.LENGTH_LONG).show();
+                }
+            });
+        } catch (ApiException | IllegalStateException e) {
+            resetGoogleButton();
+            Toast.makeText(this, "لم يكتمل تسجيل الدخول عبر Google. حاول مرة أخرى.",
+                Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void resetGoogleButton() {
+        if (googleButton != null) {
+            googleButton.setEnabled(true);
+            googleButton.setText("المتابعة باستخدام Google");
+        }
+    }
+
+    private void registerPushToken() {
+        FirebaseMessaging.getInstance().getToken()
+            .addOnSuccessListener(token -> FcmTokenRegistrar.register(getApplicationContext(), token));
     }
 
     private void openAnalyzer() {
