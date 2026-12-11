@@ -34,6 +34,7 @@ public class GoldFirebaseMessagingService extends FirebaseMessagingService {
             new NotificationCompat.Builder(this, "gold_signals")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title).setContentText(body)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true).setContentIntent(pending)
                 .setPriority(NotificationCompat.PRIORITY_HIGH).build());
     }
