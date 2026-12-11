@@ -183,6 +183,29 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 .rr-target.main{border-color:#c99b4b;background:linear-gradient(145deg,#332719,#151f2c)}
 #rrMessage{min-height:34px}
 @media(max-width:420px){.rr-fields{grid-template-columns:1fr}.rr-fields label:first-child{grid-column:auto}.rr-targets{gap:6px}.rr-target{padding:9px 4px}.rr-target b{font-size:12px}}
+
+/* Separate navigation pages and trade journal */
+.page-view{display:none;padding-bottom:92px}.page-view.active{display:block}
+.bottom-nav{position:fixed;z-index:1000;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:9px max(12px,env(safe-area-inset-left)) calc(9px + env(safe-area-inset-bottom));background:rgba(7,13,23,.96);border-top:1px solid #30435d;backdrop-filter:blur(16px)}
+.bottom-nav button{border:1px solid transparent;border-radius:13px;background:transparent;color:#9fb0c7;padding:9px 4px;font:700 11px system-ui;display:grid;gap:4px;justify-items:center}
+.bottom-nav button.active{color:#f4c76e;background:#1c2b40;border-color:#59482d}
+.bottom-nav button span:first-child{font-size:18px}
+.history-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px;border:1px solid #2b405d;border-radius:13px;background:#0b1728;margin:8px 0;cursor:pointer}
+.history-side{font-weight:900;font-size:15px}.history-side.buy{color:#45d6a0}.history-side.sell{color:#ff7182}
+.history-meta{text-align:left;direction:ltr;font-variant-numeric:tabular-nums}.history-meta b{font-size:13px}
+.history-result{font-size:11px;font-weight:800;margin-top:5px}
+.history-row .status{display:inline-block;margin-top:5px}
+.journal-note{font-size:11px;line-height:1.8;color:#a5b4c9;margin:8px 0 14px}
+.stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.stat-box{background:#0b1728;border:1px solid #2b405d;border-radius:14px;padding:14px}
+.stat-box small{color:#a5b4c9;font-size:10px}.stat-box strong{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums}
+.detail-backdrop{position:fixed;inset:0;z-index:1200;background:#000b;display:none;align-items:flex-end;justify-content:center;padding:12px}
+.detail-backdrop.open{display:flex}
+.detail-sheet{width:min(100%,620px);max-height:85vh;overflow:auto;background:#101b2c;border:1px solid #3a5271;border-radius:20px;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 20px 70px #0009}
+.detail-sheet h2{margin:0 0 8px;font-size:17px}.detail-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+.detail-cell{background:#0b1728;border:1px solid #293d59;border-radius:11px;padding:10px}.detail-cell small{display:block;color:#a5b4c9;font-size:10px}.detail-cell b{display:block;margin-top:5px;font-size:13px;direction:ltr;text-align:right}
+.event-line{border-right:2px solid #c99b4b;padding:7px 11px;margin:7px 0;background:#17243a;border-radius:8px;font-size:12px}
+@media(min-width:760px){.bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(520px,90vw);border:1px solid #30435d;border-bottom:0;border-radius:17px 17px 0 0}}
 </style>
 </head>
 <body>
@@ -647,5 +670,181 @@ $("liveLoad").addEventListener("click",loadLive);
 })();
 </script>
 
+
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const wrap = document.querySelector(".wrap");
+ if (!wrap) return;
+ const header = wrap.querySelector(".top");
+ const home = document.createElement("main");
+ home.id = "homePage";
+ home.className = "page-view active";
+ [...wrap.children].forEach(el => { if (el !== header) home.appendChild(el); });
+ wrap.appendChild(home);
+
+ const historyView = document.createElement("main");
+ historyView.id = "historyPage";
+ historyView.className = "page-view";
+ const statsView = document.createElement("main");
+ statsView.id = "statsPage";
+ statsView.className = "page-view";
+ const historyPanel = $("historyPanel");
+ if (historyPanel) {
+   const oldParent = historyPanel.parentElement;
+   historyView.appendChild(historyPanel);
+   if (oldParent && oldParent.classList.contains("two") && !oldParent.children.length) oldParent.remove();
+ }
+ historyView.insertAdjacentHTML("afterbegin",
+   '<section class="card"><h2 class="section">سجل الإشارات ونتائجها</h2><p class="journal-note">كل إشارة كتتبع من بعد شمعة الدخول: TP1 كيسجل 50% من الكمية، TP2 كيسجل 25% إضافية، وTP3 كيكمل الهدف. الضغط على أي إشارة كيعرض التسلسل بالتفصيل.</p></section>');
+ statsView.innerHTML =
+   '<section class="card"><h2 class="section">إحصائيات الأداء</h2><p class="journal-note">الإحصائيات محسوبة من الإشارات المسجلة على هاد الهاتف، حسب الشموع المغلقة المتاحة.</p><div class="stat-grid"><div class="stat-box"><small>مجموع الإشارات</small><strong id="statTotal">0</strong></div><div class="stat-box"><small>أهداف كاملة TP3</small><strong id="statWins">0</strong></div><div class="stat-box"><small>وقف قبل أي هدف</small><strong id="statLosses">0</strong></div><div class="stat-box"><small>ربح جزئي ثم SL</small><strong id="statPartial">0</strong></div><div class="stat-box"><small>ما زالت مفتوحة</small><strong id="statOpen">0</strong></div><div class="stat-box"><small>مجموع النتيجة (R)</small><strong id="statR">0.00R</strong></div></div><div class="hint" id="statWinRate">نسبة الوصول إلى هدف واحد أو أكثر: —</div></section>';
+ wrap.appendChild(historyView);
+ wrap.appendChild(statsView);
+
+ const nav = document.createElement("nav");
+ nav.className = "bottom-nav";
+ nav.innerHTML = '<button class="active" data-page="homePage"><span>⌂</span><span>الرئيسية</span></button><button data-page="historyPage"><span>▤</span><span>سجل الإشارات</span></button><button data-page="statsPage"><span>▥</span><span>الإحصائيات</span></button>';
+ document.body.appendChild(nav);
+ const views = [home,historyView,statsView];
+ nav.addEventListener("click", e => {
+   const btn=e.target.closest("button[data-page]"); if(!btn)return;
+   views.forEach(v=>v.classList.toggle("active",v.id===btn.dataset.page));
+   nav.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b===btn));
+   if(btn.dataset.page==="historyPage") renderJournal();
+   if(btn.dataset.page==="statsPage") renderStats();
+   window.scrollTo({top:0,behavior:"smooth"});
+ });
+
+ const backdrop=document.createElement("div");
+ backdrop.className="detail-backdrop";
+ backdrop.innerHTML='<div class="detail-sheet" role="dialog" aria-modal="true"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="detailTitle">تفاصيل الإشارة</h2><button id="detailClose" class="btn secondary" style="width:auto;margin:0;padding:8px 12px">إغلاق</button></div><div id="detailBody"></div></div>';
+ document.body.appendChild(backdrop);
+ $("detailClose").addEventListener("click",()=>backdrop.classList.remove("open"));
+ backdrop.addEventListener("click",e=>{if(e.target===backdrop)backdrop.classList.remove("open");});
+
+ const read = () => { try { return JSON.parse(localStorage.getItem("goldSignalHistory")||"[]"); } catch(_) { return []; } };
+ const write = list => { try { localStorage.setItem("goldSignalHistory",JSON.stringify(list.slice(0,100))); } catch(_) {} };
+ const money = n => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : "—";
+ const safe = v => String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const statusLabel = x => ({OPEN:"مفتوحة",SL:"ضربت SL",PARTIAL_SL:"TP جزئي ثم SL",TP3:"حققت TP كامل",LEGACY:"إشارة قديمة بلا تتبع"})[x.status] || "مفتوحة";
+
+ window.saveConfirmedSignal = function(side,entry,sl,tp,stamp) {
+   if((side!=="BUY"&&side!=="SELL")||entry===null||sl===null||tp===null)return;
+   const list=read(),key=side+":"+String(stamp||"")+":"+String(entry);
+   if(list.some(x=>x.key===key))return;
+   const e=Number(entry),stop=Number(sl),risk=Math.abs(e-stop);
+   if(!Number.isFinite(risk)||risk<=0)return;
+   const dir=side==="BUY"?1:-1;
+   list.unshift({key,side,entry:money(e),sl:money(stop),tp:money(tp),
+     tp1:money(e+dir*risk),tp2:money(e+dir*risk*1.5),tp3:money(e+dir*risk*2),
+     date:new Date().toLocaleString("ar-MA"),signalTime:String(stamp||""),
+     status:"OPEN",filled:0,realizedR:0,events:[{label:"تسجيل الإشارة",time:new Date().toISOString()}],
+     lastProcessedTime:String(stamp||"")});
+   write(list); renderJournal(); renderStats();
+ };
+
+ function addEvent(x,label,time) {
+   x.events=x.events||[];
+   if(!x.events.some(ev=>ev.label===label&&ev.time===time)) x.events.push({label,time});
+ }
+ window.trackSignalOutcomes = function(candles) {
+   if(!Array.isArray(candles)||!candles.length)return;
+   const list=read(); let changed=false;
+   for(const x of list) {
+     if(!x.status) { x.status="LEGACY"; changed=true; continue; }
+     if(x.status!=="OPEN")continue;
+     const start=Date.parse(x.signalTime||"");
+     if(!Number.isFinite(start))continue;
+     const fresh=candles.filter(c=>Date.parse(c.time||"")>start)
+       .sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+     for(const c of fresh) {
+       const t=String(c.time||"");
+       const buy=x.side==="BUY",sl=Number(x.sl);
+       const hitSL=buy?Number(c.low)<=sl:Number(c.high)>=sl;
+       const targets=[Number(x.tp1),Number(x.tp2),Number(x.tp3)];
+       const hitTarget=p=>buy?Number(c.high)>=p:Number(c.low)<=p;
+       // If SL and a target occur in the same candle, count SL first (conservative).
+       if(hitSL) {
+         if(x.filled>0) {
+           const remaining=1-x.filled/100;
+           x.realizedR=Number(x.realizedR||0)-remaining;
+           x.status="PARTIAL_SL";
+           addEvent(x,"ضرب SL بعد تحقيق "+x.filled+"% من الأهداف",t);
+         } else {
+           x.realizedR=-1;x.status="SL";
+           addEvent(x,"ضرب وقف الخسارة قبل أي هدف",t);
+         }
+         x.closedTime=t;changed=true;break;
+       }
+       let progressed=false;
+       while(x.filled<100) {
+         const idx=x.filled===0?0:x.filled===50?1:x.filled===75?2:-1;
+         if(idx<0||!hitTarget(targets[idx]))break;
+         const weights=[0.50,0.25,0.25],rs=[1,1.5,2];
+         x.realizedR=Number(x.realizedR||0)+weights[idx]*rs[idx];
+         x.filled=[50,75,100][idx];
+         addEvent(x,"وصل TP"+(idx+1)+" · إغلاق "+(weights[idx]*100)+"% من الكمية",t);
+         progressed=true;changed=true;
+         if(x.filled===100){x.status="TP3";x.closedTime=t;break;}
+       }
+       x.lastProcessedTime=t;
+       if(x.status!=="OPEN")break;
+       if(progressed)changed=true;
+     }
+   }
+   if(changed)write(list);
+   renderJournal();renderStats();
+ };
+
+ window.renderSignalHistory = renderJournal;
+ function renderJournal() {
+   const host=$("signalHistory"); if(!host)return;
+   const list=read();
+   if(!list.length){host.innerHTML='<div class="empty-history">مازال ما تسجلات حتى إشارة.</div>';return;}
+   host.innerHTML=list.map(x=>{
+     const status=x.status||"LEGACY";
+     const color=status==="SL"?"no":status==="TP3"?"ok":status==="PARTIAL_SL"?"info":"";
+     const result=x.status==="TP3"?"TP كامل":x.status==="SL"?"خسارة":x.status==="PARTIAL_SL"?"وصل TP ثم SL":x.status==="OPEN"?"قيد التتبع":"قديم";
+     return '<div class="history-row" data-key="'+safe(x.key)+'"><div><div class="history-side '+(x.side==="SELL"?"sell":"buy")+'">'+safe(x.side)+'</div><small>'+safe(x.date)+'</small><br><span class="status '+color+'">'+statusLabel(x)+'</span></div><div class="history-meta"><b>'+safe(x.entry)+'</b><br><small>SL '+safe(x.sl)+' · TP3 '+safe(x.tp3||x.tp)+'</small><div class="history-result">'+result+' · '+(Number(x.filled)||0)+'%</div></div></div>';
+   }).join("");
+   host.querySelectorAll(".history-row").forEach(row=>row.addEventListener("click",()=>showDetail(row.dataset.key)));
+ }
+ function showDetail(key) {
+   const x=read().find(v=>v.key===key);if(!x)return;
+   $("detailTitle").textContent=x.side+" XAUUSD · "+statusLabel(x);
+   const ev=(x.events||[]).map(e=>'<div class="event-line">'+safe(e.label)+'<br><small>'+safe(e.time)+'</small></div>').join("")||'<p class="hint">ما كايناش أحداث مسجلة.</p>';
+   $("detailBody").innerHTML='<div class="detail-grid">'+[
+     ["الدخول",x.entry],["وقف الخسارة",x.sl],["TP1 · 50%",x.tp1],["TP2 · 75%",x.tp2],["TP3 · 100%",x.tp3||x.tp],["النقاط المحققة",x.closedTime?money(Math.abs(Number(x.entry)-Number(x.status==="SL"?x.sl:(x.filled>=100?x.tp3:x.tp1)))*100)+" Pips":"—"],["الكمية المحققة",String(x.filled||0)+"%"],["النتيجة",money(x.realizedR||0)+" R"]
+   ].map(a=>'<div class="detail-cell"><small>'+a[0]+'</small><b>'+safe(a[1])+'</b></div>').join("")+'</div><h3 class="section">تسلسل الصفقة</h3>'+ev+'<p class="journal-note">التتبع يعتمد على شموع M5 المغلقة من مصدر البيانات. إذا ضرب SL وTP داخل نفس الشمعة، كنحسبو SL أولاً كافتراض محافظ.</p>';
+   backdrop.classList.add("open");
+ }
+ function renderStats() {
+   const list=read(),tracked=list.filter(x=>x.status);
+   const total=list.length,wins=tracked.filter(x=>x.filled>0).length;
+   const losses=tracked.filter(x=>x.status==="SL").length;
+   const partial=tracked.filter(x=>x.status==="PARTIAL_SL").length;
+   const open=tracked.filter(x=>x.status==="OPEN").length;
+   const full=tracked.filter(x=>x.status==="TP3").length;
+   const r=tracked.reduce((a,x)=>a+Number(x.realizedR||0),0);
+   const set=(id,v)=>{const el=$(id);if(el)el.textContent=v;};
+   set("statTotal",total);set("statWins",full);set("statLosses",losses);set("statPartial",partial);set("statOpen",open);set("statR",r.toFixed(2)+"R");
+   set("statWinRate", "نسبة الوصول إلى هدف واحد أو أكثر: "+(tracked.length?Math.round(wins/tracked.length*100):0)+"% · الإشارات القديمة غير المتتبعة لا تدخل في الحساب.");
+ }
+ window.renderJournal=renderJournal;
+ window.renderStats=renderStats;
+ renderJournal();renderStats();
+
+ // Track the next closed M5 candles whenever the analyzer refreshes.
+ const originalAnalyze=window.analyze;
+ if(typeof originalAnalyze==="function") {
+   window.analyze=function(...args) {
+     const out=originalAnalyze.apply(this,args);
+     try { if(typeof data!=="undefined"&&data.m5) window.trackSignalOutcomes(data.m5); } catch(_) {}
+     return out;
+   };
+ }
+})();
+</script>
 </body>
 </html>
