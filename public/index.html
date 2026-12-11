@@ -295,30 +295,12 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
    <div id="liveStatus" class="hint" role="status">مازال ما تحملاتش البيانات المباشرة.</div>
    <div id="dataInfo" class="hint">مصدر البيانات: — · آخر تحديث: —</div>
   </section>
-  <section class="card" id="rrPanel">
-   <h2 class="section">حاسبة إدارة الصفقة - 2RR</h2>
-   <p class="hint">دخل سعر الدخول ووقف الخسارة وغادي نحسبو لك الأهداف تلقائياً.</p>
-   <div class="rr-fields">
-    <label>نوع الصفقة<select id="rrSide"><option value="BUY">BUY - شراء</option><option value="SELL">SELL - بيع</option></select></label>
-    <label>سعر الدخول<input id="rrEntry" type="number" inputmode="decimal" step="0.01" placeholder="3676.25"></label>
-    <label>وقف الخسارة SL<input id="rrStop" type="number" inputmode="decimal" step="0.01" placeholder="3672.25"></label>
-    <label>رصيد الحساب ($)<input id="riskBalance" type="number" inputmode="decimal" min="0" step="0.01" placeholder="مثلاً 5000"></label>
-    <label>المخاطرة (%)<input id="riskPercent" type="number" inputmode="decimal" min="0.1" max="5" step="0.1" value="1"></label>
-    <label>حجم العقد (أونصة/لوت)<input id="contractSize" type="number" inputmode="decimal" min="1" step="1" value="100"></label>
-   </div>
-   <div class="rr-summary"><div><small>المخاطرة السعرية</small><b id="rrRisk">-</b></div><div><small>المسافة حتى 2RR</small><b id="rrDistance">-</b></div><div><small>قيمة المخاطرة ($)</small><b id="riskCash">-</b></div><div><small>اللوت المحسوب</small><b id="riskLot">-</b></div></div>
-   <div class="rr-targets"><div class="rr-target"><small>TP1 - 1RR</small><b id="rrTp1">-</b></div><div class="rr-target main"><small>TP2 - 2RR</small><b id="rrTp2">-</b></div><div class="rr-target"><small>TP3 - 3RR</small><b id="rrTp3">-</b></div></div>
-   <div class="hint" id="rrMessage" role="status">اختار BUY أو SELL ودخل الدخول وSL.</div>
-   <button class="btn secondary" id="rrReset" type="button">مسح الحاسبة</button>
-   <p class="hint">الحاسبة كتحدد الأهداف حسب فرق السعر فقط. الربح بالدولار واللوت كيتبدل حسب مواصفات وسيطك.</p>
-  </section>
  </div>
  <div class="footer">AI GOLD ANALYZER · Prototype v0.3 · BiQuote OHLC + live tick · إشارات تعليمية فقط</div>
 </div>
 <nav class="app-nav" aria-label="التنقل الرئيسي">
  <a href="#marketPanel"><span>◈</span>السوق</a>
  <a href="#signalPanel"><span>◎</span>الإشارة</a>
- <a href="#rrPanel"><span>⇄</span>حاسبة 2RR</a>
  <a href="#alertsPanel"><span>♧</span>التنبيهات</a>
 </nav>
 <script>
@@ -498,25 +480,6 @@ function analyze(){
  $("fvgLow").textContent=fvg?fvg.low.toFixed(2):"—";$("fvgHigh").textContent=fvg?fvg.high.toFixed(2):"—";
  saveConfirmedSignal(side,entry,sl,tp,last.time||last.close);
 }
-function calculateRR(){
- const side=$("rrSide").value,entry=Number($("rrEntry").value),stop=Number($("rrStop").value);
- ["rrRisk","rrDistance","rrTp1","rrTp2","rrTp3"].forEach(id=>$(id).textContent="-");
- if($("rrEntry").value.trim()===""||$("rrStop").value.trim()===""){$("rrMessage").textContent="دخل سعر الدخول ووقف الخسارة.";return;}
- if(!Number.isFinite(entry)||!Number.isFinite(stop)||entry<=0||stop<=0){$("rrMessage").textContent="دخل أسعار صحيحة أكبر من صفر.";return;}
- const valid=side==="BUY"?stop<entry:stop>entry;
- if(!valid){$("rrMessage").textContent=side==="BUY"?"فـ BUY خاص SL يكون تحت الدخول.":"فـ SELL خاص SL يكون فوق الدخول.";return;}
- const risk=Math.abs(entry-stop);$("rrRisk").textContent=risk.toFixed(2);$("rrDistance").textContent=(risk*2).toFixed(2);
- [1,2,3].forEach((r,i)=>{$("rrTp"+(i+1)).textContent=(side==="BUY"?entry+r*risk:entry-r*risk).toFixed(2);});
- const balance=Number($("riskBalance").value),pct=Number($("riskPercent").value),contract=Number($("contractSize").value);
- $("riskCash").textContent="-";$("riskLot").textContent="-";
- if(balance>0&&pct>0&&pct<=5&&contract>0){
-  const cash=balance*pct/100,lot=cash/(risk*contract);
-  $("riskCash").textContent=cash.toFixed(2)+" $";$("riskLot").textContent=lot.toFixed(3);
-  $("rrMessage").textContent="مخاطرة "+pct.toFixed(1)+"% = "+cash.toFixed(2)+"$ · اللوت النظري "+lot.toFixed(3)+". تحقق من مواصفات عقد وسيطك.";
- }else $("rrMessage").textContent="حساب SL وTP صحيح. أدخل الرصيد لحساب اللوت والمخاطرة بالدولار.";
-}
-["rrSide","rrEntry","rrStop","riskBalance","riskPercent","contractSize"].forEach(id=>$(id).addEventListener("input",calculateRR));
-$("rrReset").addEventListener("click",()=>{$("rrEntry").value="";$("rrStop").value="";calculateRR();});
 $("clearHistory").addEventListener("click",()=>{if(confirm("واش متأكد تمسح سجل الإشارات من هاد الهاتف؟")){localStorage.removeItem("goldSignalHistory");renderSignalHistory();}});
 updateSessionClocks();setInterval(updateSessionClocks,30000);renderSignalHistory();
 
