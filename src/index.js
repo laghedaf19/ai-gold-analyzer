@@ -230,9 +230,14 @@ async function monitor(env) {
   if (signal.side === "WAIT") return;
   const key = `${signal.side}:${signal.sweepTime}:${signal.sweepLevel}:${signal.cisdTime}`;
   if (key === previous) return;
+  const risk = Math.abs(Number(signal.entry) - Number(signal.sl));
+  const direction = signal.side === "BUY" ? 1 : -1;
+  const tp1 = Number(signal.entry) + direction * risk;
+  const tp2 = Number(signal.entry) + direction * risk * 2;
+  const tp3 = Number(signal.entry) + direction * risk * 3;
   const sent = await sendFcm(env, {
-    title: `AI GOLD ANALYZER · ${signal.side}`,
-    body: `إشارة ${signal.side} ${signal.grade} · H4: ${signal.bias} · OB: ${signal.orderBlock ? Number(signal.orderBlock.low).toFixed(2) + "–" + Number(signal.orderBlock.high).toFixed(2) : "—"} · CISD: ${signal.cisdLevel == null ? "—" : Number(signal.cisdLevel).toFixed(2)} · FVG: ${signal.fvg ? Number(signal.fvg.low).toFixed(2) + "–" + Number(signal.fvg.high).toFixed(2) : "—"} · دخول ${Number(signal.entry).toFixed(2)} · وقف ${Number(signal.sl).toFixed(2)} · مسافة SL ${Number(signal.stopDistance).toFixed(2)} · هدف ${Number(signal.tp).toFixed(2)}`
+    title: `AI GOLD ANALYZER · ${signal.side} · ${signal.grade}`,
+    body: `الدخول: ${Number(signal.entry).toFixed(2)} | SL: ${Number(signal.sl).toFixed(2)} (المخاطرة السعرية: ${risk.toFixed(2)}) | TP1 (1R): ${tp1.toFixed(2)} | TP2 (2R): ${tp2.toFixed(2)} | TP3 (3R): ${tp3.toFixed(2)} | الاتجاه H4: ${signal.bias}`
   });
   await env.STATE.put("last-signal-key", key);
   console.log(`Signal ${signal.side}; native notifications sent: ${sent}`);
