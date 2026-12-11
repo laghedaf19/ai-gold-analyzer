@@ -574,7 +574,7 @@ function checkPriceAlerts(price){
  }
  if(changed){savePriceAlerts(list);renderPriceAlerts();}
 }
-$("addPriceAlert").addEventListener("click",()=>{
+$("addPriceAlert").addEventListener("click",async()=>{
  const price=Number($("priceAlertValue").value),condition=$("priceAlertCondition").value;
  if(!Number.isFinite(price)||price<=0){$("priceAlertStatus").textContent="دخل سعر صحيح أكبر من صفر.";return;}
  const list=readPriceAlerts();list.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),price,condition,fired:false});
