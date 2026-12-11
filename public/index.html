@@ -222,6 +222,17 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 .news-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px;border:1px solid #3a5271;border-radius:12px;background:#0b1728;color:#f4c76e;text-decoration:none;font-weight:800}
 @media(max-width:500px){.market-monitor-grid{grid-template-columns:1fr 1fr}.price-alert-form{grid-template-columns:1fr 1fr}.price-alert-form .btn{grid-column:1/-1}}
 
+
+/* PRO DARK final polish: fast access to every recent tool */
+.quick-tools{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 13px;margin:0 0 5px;scrollbar-width:thin;scrollbar-color:#6d5732 transparent}
+.quick-tools a{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:39px;padding:8px 13px;border:1px solid #344b68;border-radius:12px;background:linear-gradient(145deg,#172941,#0d192a);color:#dce7f5;text-decoration:none;font-size:11px;font-weight:800;white-space:nowrap;transition:.18s ease}
+.quick-tools a:before{content:"";width:6px;height:6px;border-radius:50%;background:#e9bd65;box-shadow:0 0 9px #e9bd6570}
+.quick-tools a:active,.quick-tools a:focus-visible{border-color:#d7aa58;background:#302719;color:#ffe1a0;outline:none}
+.quick-tools-label{padding:0 3px 2px;color:#9eafc5;font-size:10px;font-weight:800;letter-spacing:.5px}
+#homePage>.quick-tools-wrap{position:sticky;top:0;z-index:30;margin:0 -2px 10px;padding:5px 2px 0;background:linear-gradient(180deg,#091321f5 78%,#09132100);backdrop-filter:blur(10px)}
+@media(min-width:821px){.quick-tools{flex-wrap:wrap;overflow:visible}.quick-tools a:hover{transform:translateY(-2px);border-color:#9c7940}}
+@media(max-width:500px){.quick-tools-wrap{margin-left:-10px!important;margin-right:-10px!important;padding-left:10px!important;padding-right:10px!important}.quick-tools a{min-height:37px;padding:7px 11px;font-size:10px}}
+
 </style>
 </head>
 <body>
@@ -942,5 +953,42 @@ $("liveLoad").addEventListener("click",loadLive);
  }
 })();
 </script>
+
+<script>
+(() => {
+  const home = document.getElementById('homePage');
+  if (!home || home.querySelector('.quick-tools-wrap')) return;
+  const items = [
+    ['marketPanel','السوق والشارت'],
+    ['sessionsPanel','الجلسات'],
+    ['marketMonitorPanel','مراقبة السوق'],
+    ['economicNewsPanel','الأخبار الاقتصادية'],
+    ['priceAlertsPanel','تنبيهات الأسعار'],
+    ['alertsPanel','إشعارات الهاتف'],
+    ['dataPanel','مصدر البيانات']
+  ];
+  const wrap = document.createElement('div');
+  wrap.className = 'quick-tools-wrap';
+  wrap.innerHTML = '<div class="quick-tools-label">وصول سريع لكل أدوات التطبيق</div>';
+  const nav = document.createElement('nav');
+  nav.className = 'quick-tools';
+  nav.setAttribute('aria-label','التنقل السريع بين أدوات التطبيق');
+  for (const [id,label] of items) {
+    const target = document.getElementById(id);
+    if (!target) continue;
+    const link = document.createElement('a');
+    link.href = '#' + id;
+    link.textContent = label;
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      target.scrollIntoView({behavior:'smooth',block:'start'});
+    });
+    nav.appendChild(link);
+  }
+  wrap.appendChild(nav);
+  home.insertBefore(wrap, home.firstChild);
+})();
+</script>
+
 </body>
 </html>
