@@ -9,5 +9,8 @@
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^10.0.0"
   }
 }
