@@ -414,7 +414,7 @@ function renderSignalHistory(){
 }
 function saveConfirmedSignal(side,entry,sl,tp,stamp){
  if((side!=="BUY"&&side!=="SELL")||entry===null||sl===null||tp===null)return;
- const list=readSignalHistory(),key=side+":"+String(stamp||"")+":"+String(entry);
+ const list=readSignalHistory(),key=side+":"+String(stamp||"");
  if(list.some(x=>x.key===key))return;
  list.unshift({key,side,entry:Number(entry).toFixed(2),sl:Number(sl).toFixed(2),tp:Number(tp).toFixed(2),date:new Date().toLocaleString("ar-MA")});
  try{localStorage.setItem("goldSignalHistory",JSON.stringify(list.slice(0,20)))}catch(_){}
@@ -541,7 +541,7 @@ function analyze(){
  $("checklist").innerHTML=items.map(([n,ok,detail],i)=>'<div class="step"><span class="name">'+n+' · '+detail+'</span><span class="status '+(i===0?"info":ok?"ok":"no")+'">'+(i===0?"CONTEXT":ok?"FOUND":"NOT FOUND")+'</span></div>').join("");
  $("cisdValue").textContent=cisd&&cisdLevel!==null?cisdLevel.toFixed(2):"—";
  $("fvgLow").textContent=fvg?fvg.low.toFixed(2):"—";$("fvgHigh").textContent=fvg?fvg.high.toFixed(2):"—";
- saveConfirmedSignal(side,entry,sl,tp,last.time||last.close);
+ saveConfirmedSignal(side,entry,sl,tp,sweep?"sweep:"+String(C[sweep.i].time||sweep.i)+":"+sweep.level.toFixed(2):(last.time||last.close));
 }
 $("clearHistory").addEventListener("click",()=>{if(confirm("واش متأكد تمسح سجل الإشارات من هاد الهاتف؟")){localStorage.removeItem("goldSignalHistory");renderSignalHistory();}});
 updateSessionClocks();setInterval(updateSessionClocks,30000);renderSignalHistory();
@@ -844,7 +844,7 @@ $("liveLoad").addEventListener("click",loadLive);
 
  window.saveConfirmedSignal = function(side,entry,sl,tp,stamp) {
    if((side!=="BUY"&&side!=="SELL")||entry===null||sl===null||tp===null)return;
-   const list=read(),key=side+":"+String(stamp||"")+":"+String(entry);
+   const list=read(),key=side+":"+String(stamp||"");
    if(list.some(x=>x.key===key))return;
    const e=Number(entry),stop=Number(sl),risk=Math.abs(e-stop);
    if(!Number.isFinite(risk)||risk<=0)return;
