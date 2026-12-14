@@ -227,12 +227,20 @@ async function monitor(env) {
   const previous = await env.STATE.get("last-signal-key");
   // Keep the last confirmed setup key even when the current scan temporarily returns WAIT.
   // A new liquidity sweep has a different sweepTime and can trigger a fresh notification.
-  if (signal.side === "WAIT") return;
-  // One notification per confirmed liquidity-sweep setup; later CISD recalculations do not create a new trade.
-  const key = `${signal.side}:${signal.sweepTime}:${signal.sweepLevel}`;
-  if (key === previous) return;
+  // Notify only for a fully confirmed setup based on closed M5 candles.
+  if (!["BUY", "SELL"].includes(signal.side) ||
+      !["A+", "A"].includes(signal.grade) ||
+      signal.score !== 6 ||
+      !signal.sweepTime ||
+      !Number.isFinite(Number(signal.sweepLevel))) return;
   const entry = Number(signal.entry);
   const stop = Number(signal.sl);
+  const target = Number(signal.tp);
+  if (![entry, stop, target].every(Number.isFinite) ||
+      (signal.side === "BUY" ? !(stop < entry && target > entry) : !(stop > entry && target < entry))) return;
+  // One notification per confirmed liquidity-sweep setup; entry-price/CISD recalculations do not create a new trade.
+  const key = `${signal.side}:${signal.sweepTime}:${Number(signal.sweepLevel).toFixed(2)}`;
+  if (key === previous) return;
   const risk = Math.abs(entry - stop);
   const direction = signal.side === "BUY" ? 1 : -1;
   // Match the three targets already used by the app's signal-history tracker.
@@ -244,7 +252,9 @@ async function monitor(env) {
     title: `AI GOLD ANALYZER · ${signal.side} · ${signal.grade}`,
     body: `الدخول: ${price(entry)} | SL: ${pips(entry - stop)} Pips · ${price(stop)} | TP1: ${pips(targets[0] - entry)} Pips · ${price(targets[0])} | TP2: ${pips(targets[1] - entry)} Pips · ${price(targets[1])} | TP3: ${pips(targets[2] - entry)} Pips · ${price(targets[2])} | الاتجاه H4: ${signal.bias}`
   });
-  await env.STATE.put("last-signal-key", key);
+  // Save the dedupe key only after at least one device accepted the notification.
+  // If no device is registered or delivery failed, the next scan can retry.
+  if (sent > 0) await env.STATE.put("last-signal-key", key);
   console.log(`Signal ${signal.side}; native notifications sent: ${sent}`);
 }
 
