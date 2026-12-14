@@ -228,7 +228,8 @@ async function monitor(env) {
   // Keep the last confirmed setup key even when the current scan temporarily returns WAIT.
   // A new liquidity sweep has a different sweepTime and can trigger a fresh notification.
   if (signal.side === "WAIT") return;
-  const key = `${signal.side}:${signal.sweepTime}:${signal.sweepLevel}:${signal.cisdTime}`;
+  // One notification per confirmed liquidity-sweep setup; later CISD recalculations do not create a new trade.
+  const key = `${signal.side}:${signal.sweepTime}:${signal.sweepLevel}`;
   if (key === previous) return;
   const entry = Number(signal.entry);
   const stop = Number(signal.sl);
