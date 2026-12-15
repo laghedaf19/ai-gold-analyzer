@@ -541,7 +541,7 @@ function analyze(){
  $("checklist").innerHTML=items.map(([n,ok,detail],i)=>'<div class="step"><span class="name">'+n+' · '+detail+'</span><span class="status '+(i===0?"info":ok?"ok":"no")+'">'+(i===0?"CONTEXT":ok?"FOUND":"NOT FOUND")+'</span></div>').join("");
  $("cisdValue").textContent=cisd&&cisdLevel!==null?cisdLevel.toFixed(2):"—";
  $("fvgLow").textContent=fvg?fvg.low.toFixed(2):"—";$("fvgHigh").textContent=fvg?fvg.high.toFixed(2):"—";
- saveConfirmedSignal(side,entry,sl,tp,sweep?"sweep:"+String(C[sweep.i].time||sweep.i)+":"+sweep.level.toFixed(2):(last.time||last.close));
+ saveConfirmedSignal(side,entry,sl,tp,sweep?"sweep:"+String(C[sweep.i].time||sweep.i)+":"+sweep.level.toFixed(2):(last.time||last.close),last.time);
 }
 $("clearHistory").addEventListener("click",()=>{if(confirm("واش متأكد تمسح سجل الإشارات من هاد الهاتف؟")){localStorage.removeItem("goldSignalHistory");renderSignalHistory();}});
 updateSessionClocks();setInterval(updateSessionClocks,30000);renderSignalHistory();
@@ -595,6 +595,7 @@ async function loadLive(){
    if(rows.length<30)throw Error(`شموع ${key.toUpperCase()} المغلقة غير كافية`);return[key,rows];
   }));
   results.forEach(([k,v])=>data[k]=v);
+  if(typeof window.trackSignalOutcomes==="function")window.trackSignalOutcomes(data.m5);
   let quoteNote="",quotePrice=null,quoteLabel="";
   try{const qres=await fetch("https://biquote.io/api/XAUUSD?allowStale=true",{cache:"no-store"});if(qres.ok){const q=await qres.json();if(Number.isFinite(Number(q.mid))){quotePrice=Number(q.mid);quoteLabel=`سعر BiQuote · ${q.stale?"آخر سعر قديم":"مباشر"} · ${q.source||""}`;quoteNote=q.stale?"تنبيه: آخر سعر قديم/السوق قد يكون مغلقاً.":"السعر اللحظي تم تحديثه.";}}}catch(_){quoteNote="تعذر تحديث السعر اللحظي؛ التحليل مبني على آخر شمعة مغلقة.";}
   status.textContent=`تم تحميل الشموع المغلقة: H4 ${data.h4.length} · M15 ${data.m15.length} · M5 ${data.m5.length}. ${quoteNote}`;
@@ -715,6 +716,10 @@ $("liveLoad").addEventListener("click",loadLive);
    } catch(e) { $('pushStatus').textContent = 'تعذر استرجاع الاشتراك: ' + e.message; }
   } else if ('Notification' in window && Notification.permission !== 'granted') {
    localStorage.removeItem('goldPushEnabled');
+  }
+  if(typeof window.refreshSignalOutcomeTracking==="function"){
+   window.refreshSignalOutcomeTracking();
+   setInterval(()=>{if(document.visibilityState==="visible")window.refreshSignalOutcomeTracking();},60000);
   }
   if (localStorage.getItem('goldLocalMonitor') === '1') {
    localTimer = setInterval(() => { if (document.visibilityState === 'visible' && typeof loadLive === 'function') loadLive(); }, 60000);
@@ -840,9 +845,9 @@ $("liveLoad").addEventListener("click",loadLive);
  const write = list => { try { localStorage.setItem("goldSignalHistory",JSON.stringify(list.slice(0,100))); } catch(_) {} };
  const money = n => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : "—";
  const safe = v => String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- const statusLabel = x => ({OPEN:"مفتوحة",SL:"ضربت SL",PARTIAL_SL:"TP جزئي ثم SL",TP3:"حققت TP كامل",LEGACY:"إشارة قديمة بلا تتبع"})[x.status] || "مفتوحة";
+ const statusLabel = x => x.status==="OPEN"&&Number(x.filled)>=75?"وصل TP2 · مفتوحة":x.status==="OPEN"&&Number(x.filled)>=50?"وصل TP1 · مفتوحة":({OPEN:"مفتوحة",SL:"ضربت SL",PARTIAL_SL:"TP جزئي ثم SL",TP3:"حققت TP كامل",EXPIRED:"انتهت صلاحية الإشارة",LEGACY:"إشارة قديمة بلا تتبع"})[x.status] || "مفتوحة";
 
- window.saveConfirmedSignal = function(side,entry,sl,tp,stamp) {
+ window.saveConfirmedSignal = function(side,entry,sl,tp,stamp,candleTime) {
    if((side!=="BUY"&&side!=="SELL")||entry===null||sl===null||tp===null)return;
    const list=read(),key=side+":"+String(stamp||"");
    if(list.some(x=>x.key===key))return;
@@ -851,7 +856,7 @@ $("liveLoad").addEventListener("click",loadLive);
    const dir=side==="BUY"?1:-1;
    list.unshift({key,side,entry:money(e),sl:money(stop),tp:money(tp),
      tp1:money(e+dir*risk),tp2:money(e+dir*risk*1.5),tp3:money(e+dir*risk*2),
-     date:new Date().toLocaleString("ar-MA"),signalTime:String(stamp||""),
+     date:new Date().toLocaleString("ar-MA"),signalTime:String(candleTime||stamp||""),
      status:"OPEN",filled:0,realizedR:0,events:[{label:"تسجيل الإشارة",time:new Date().toISOString()}],
      lastProcessedTime:String(stamp||"")});
    write(list); renderJournal(); renderStats();
@@ -867,9 +872,16 @@ $("liveLoad").addEventListener("click",loadLive);
    for(const x of list) {
      if(!x.status) { x.status="LEGACY"; changed=true; continue; }
      if(x.status!=="OPEN")continue;
-     const start=Date.parse(x.signalTime||"");
+     let start=Date.parse(x.signalTime||"");
+     if(!Number.isFinite(start)) {
+       const legacy=String(x.key||"").match(/:sweep:(.+):(-?\\d+(?:\\.\\d+)?)$/);
+       if(legacy) start=Date.parse(legacy[1]);
+       if(Number.isFinite(start)){x.signalTime=new Date(start).toISOString();changed=true;}
+     }
      if(!Number.isFinite(start))continue;
-     const fresh=candles.filter(c=>Date.parse(c.time||"")>start)
+     const previous=Date.parse(x.lastProcessedTime||"");
+     const after=Number.isFinite(previous)?Math.max(start,previous):start;
+     const fresh=candles.filter(c=>Date.parse(c.time||"")>after)
        .sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
      for(const c of fresh) {
        const t=String(c.time||"");
@@ -905,11 +917,25 @@ $("liveLoad").addEventListener("click",loadLive);
        if(x.status!=="OPEN")break;
        if(progressed)changed=true;
      }
+     if(x.status==="OPEN" && Date.now()-start>=24*60*60*1000) {
+       x.status="EXPIRED";x.closedTime=new Date().toISOString();
+       addEvent(x,"انتهت صلاحية الإشارة بعد 24 ساعة دون TP كامل أو SL",x.closedTime);changed=true;
+     }
    }
    if(changed)write(list);
    renderJournal();renderStats();
  };
 
+ window.refreshSignalOutcomeTracking = async function(){
+   try {
+     const r=await fetch("https://biquote.io/api/XAUUSD/ohlc?interval=5m&limit=288",{cache:"no-store"});
+     if(!r.ok)throw new Error("HTTP "+r.status);
+     const j=await r.json();if(!Array.isArray(j.bars))throw new Error("Invalid M5 data");
+     const rows=j.bars.filter(b=>b.isOpen===false).map(b=>({time:b.openTime,high:Number(b.high),low:Number(b.low)}))
+       .filter(b=>Number.isFinite(Date.parse(b.time))&&Number.isFinite(b.high)&&Number.isFinite(b.low));
+     window.trackSignalOutcomes(rows);
+   } catch(e) { console.warn("Signal outcome refresh failed:",e); }
+ };
  window.renderSignalHistory = renderJournal;
  function renderJournal() {
    const host=$("signalHistory"); if(!host)return;
@@ -918,7 +944,7 @@ $("liveLoad").addEventListener("click",loadLive);
    host.innerHTML=list.map(x=>{
      const status=x.status||"LEGACY";
      const color=status==="SL"?"no":status==="TP3"?"ok":status==="PARTIAL_SL"?"info":"";
-     const result=x.status==="TP3"?"TP كامل":x.status==="SL"?"خسارة":x.status==="PARTIAL_SL"?"وصل TP ثم SL":x.status==="OPEN"?"قيد التتبع":"قديم";
+     const result=x.status==="TP3"?"TP كامل":x.status==="SL"?"خسارة":x.status==="PARTIAL_SL"?"وصل TP ثم SL":x.status==="EXPIRED"?"انتهت الصلاحية":x.status==="OPEN"&&Number(x.filled)>=75?"وصل TP2 · قيد التتبع":x.status==="OPEN"&&Number(x.filled)>=50?"وصل TP1 · قيد التتبع":x.status==="OPEN"?"قيد التتبع":"قديم";
      return '<div class="history-row" data-key="'+safe(x.key)+'"><div><div class="history-side '+(x.side==="SELL"?"sell":"buy")+'">'+safe(x.side)+'</div><small>'+safe(x.date)+'</small><br><span class="status '+color+'">'+statusLabel(x)+'</span></div><div class="history-meta"><b>'+safe(x.entry)+'</b><br><small>SL '+safe(x.sl)+' · TP3 '+safe(x.tp3||x.tp)+'</small><div class="history-result">'+result+' · '+(Number(x.filled)||0)+'%</div></div></div>';
    }).join("");
    host.querySelectorAll(".history-row").forEach(row=>row.addEventListener("click",()=>showDetail(row.dataset.key)));
@@ -934,7 +960,7 @@ $("liveLoad").addEventListener("click",loadLive);
  }
  function renderStats() {
    const list=read(),tracked=list.filter(x=>x.status&&x.status!=="LEGACY");
-   const closed=tracked.filter(x=>["SL","PARTIAL_SL","TP3"].includes(x.status));
+   const closed=tracked.filter(x=>["SL","PARTIAL_SL","TP3","EXPIRED"].includes(x.status));
    const wins=tracked.filter(x=>Number(x.filled)>0).length;
    const losses=tracked.filter(x=>x.status==="SL").length;
    const partial=tracked.filter(x=>x.status==="PARTIAL_SL").length;
