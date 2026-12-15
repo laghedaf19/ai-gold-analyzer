@@ -47,7 +47,21 @@ function findStrongOrderBlock(c, start, end, bullish) {
   return null;
 }
 
-function analyze(H, M, C) {
+function detectSmt(gold, silver) {
+  if (!Array.isArray(silver) || gold.length < 30 || silver.length < 30) return "unavailable";
+  const gh = pivots(gold, 2), sh = pivots(silver, 2);
+  if (gh.highs.length >= 2 && sh.highs.length >= 2) {
+    const a = gh.highs.slice(-2), b = sh.highs.slice(-2);
+    if (a[1].p > a[0].p && b[1].p <= b[0].p) return "bearish";
+  }
+  if (gh.lows.length >= 2 && sh.lows.length >= 2) {
+    const a = gh.lows.slice(-2), b = sh.lows.slice(-2);
+    if (a[1].p < a[0].p && b[1].p >= b[0].p) return "bullish";
+  }
+  return "none";
+}
+
+function analyze(H, M, C, silverM15 = null) {
   if (H.length < 30 || M.length < 30 || C.length < 40) return { side: "WAIT", score: 0 };
   const p4 = pivots(H), p15 = pivots(M), last = C.at(-1);
   let bull4 = false, bear4 = false, bias = "neutral";
@@ -100,6 +114,8 @@ function analyze(H, M, C) {
   }
   const fvgRetest = fvgRetestIndex === C.length - 1;
   const orderBlock = cisd ? findStrongOrderBlock(C, sweep?.i ?? 0, cisdIndex, bullish) : null;
+  const smt = detectSmt(M, silverM15);
+  const smtAligned = smt === (bullish ? "bullish" : "bearish");
   const checks = [!!(bullish ? refLow : refHigh), !!sweep, retest, cisd, !!orderBlock, fresh, fvgRetest];
   const score = checks.filter(Boolean).length;
   const aligned = bullish ? bull4 : bear4, opposed = bullish ? bear4 : bull4;
@@ -127,14 +143,15 @@ function analyze(H, M, C) {
     sweepTime: sweep ? (C[sweep.i].time || String(sweep.i)) : "",
     sweepLevel: sweep?.level ?? null, sweepSide: sweep?.side || "",
     cisdTime: cisd ? (C[cisdIndex].time || String(cisdIndex)) : "",
-    cisdLevel, orderBlock: orderBlock ? { low: orderBlock.low, high: orderBlock.high, time: C[orderBlock.index]?.time || "" } : null,
+    cisdLevel, orderBlock: orderBlock ? { low: orderBlock.low, high: orderBlock.high, time: C[orderBlock.index]?.time || "", quality: "strong" } : null,
+    smt, smtAligned,
     stopDistance: entry !== null && sl !== null ? Math.abs(entry - sl) : null,
     fvg: fvg ? { low: fvg.low, high: fvg.high, time: C[fvg.index]?.time || "", retestTime: fvgRetest ? (C[fvgRetestIndex]?.time || "") : "" } : null
   };
 }
 
-async function getBars(interval, limit) {
-  const response = await fetch(`https://biquote.io/api/XAUUSD/ohlc?interval=${interval}&limit=${limit}`, {
+async function getBars(interval, limit, symbol = "XAUUSD") {
+  const response = await fetch(`https://biquote.io/api/${symbol}/ohlc?interval=${interval}&limit=${limit}`, {
     headers: { "cache-control": "no-cache" }
   });
   if (!response.ok) throw new Error(`BiQuote ${interval}: HTTP ${response.status}`);
@@ -239,10 +256,11 @@ async function registerFcm(request, env) {
 
 async function monitor(env) {
   if (!env.STATE || !env.TOKENS) throw new Error("STATE and TOKENS KV bindings must be configured");
-  const [H, M, C] = await Promise.all([
-    getBars("4h", 180), getBars("15m", 192), getBars("5m", 288)
+  const [H, M, C, silverM15] = await Promise.all([
+    getBars("4h", 180), getBars("15m", 192), getBars("5m", 288),
+    getBars("15m", 192, "XAGUSD").catch(() => null)
   ]);
-  const signal = analyze(H, M, C);
+  const signal = analyze(H, M, C, silverM15);
   const previous = await env.STATE.get("last-signal-key");
   // Keep the last confirmed setup key even when the current scan temporarily returns WAIT.
   // A new liquidity sweep has a different sweepTime and can trigger a fresh notification.
