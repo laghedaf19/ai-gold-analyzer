@@ -467,6 +467,20 @@ function findStrongOrderBlock(c,start,end,bullish){
  return null;
 }
 
+function detectSMT(gold,silver){
+  if(!Array.isArray(silver)||gold.length<30||silver.length<30)return "غير متاح";
+  const gh=pivots(gold,2),sh=pivots(silver,2);
+  if(gh.highs.length>=2&&sh.highs.length>=2){
+   const a=gh.highs.slice(-2),b=sh.highs.slice(-2);
+   if(a[1].p>a[0].p&&b[1].p<=b[0].p)return "SMT هابط";
+  }
+  if(gh.lows.length>=2&&sh.lows.length>=2){
+   const a=gh.lows.slice(-2),b=sh.lows.slice(-2);
+   if(a[1].p<a[0].p&&b[1].p>=b[0].p)return "SMT صاعد";
+  }
+  return "لا يوجد SMT واضح";
+}
+
 function analyze(){
  if(!data.h4||!data.m15||!data.m5){alert("خاص بيانات H4 وM15 وM5 قبل التحليل.");return}
  const H=data.h4,M=data.m15,C=data.m5;
