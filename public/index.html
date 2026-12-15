@@ -858,7 +858,7 @@ $("liveLoad").addEventListener("click",loadLive);
      tp1:money(e+dir*risk),tp2:money(e+dir*risk*1.5),tp3:money(e+dir*risk*2),
      date:new Date().toLocaleString("ar-MA"),signalTime:String(candleTime||stamp||""),
      status:"OPEN",filled:0,realizedR:0,events:[{label:"تسجيل الإشارة",time:new Date().toISOString()}],
-     lastProcessedTime:String(stamp||"")});
+     lastProcessedTime:String(candleTime||stamp||"")});
    write(list); renderJournal(); renderStats();
  };
 
@@ -874,7 +874,7 @@ $("liveLoad").addEventListener("click",loadLive);
      if(x.status!=="OPEN")continue;
      let start=Date.parse(x.signalTime||"");
      if(!Number.isFinite(start)) {
-       const legacy=String(x.key||"").match(/:sweep:(.+):(-?\\d+(?:\\.\\d+)?)$/);
+       const legacy=String(x.key||"").match(/:sweep:(.+):(-?\d+(?:\.\d+)?)$/);
        if(legacy) start=Date.parse(legacy[1]);
        if(Number.isFinite(start)){x.signalTime=new Date(start).toISOString();changed=true;}
      }
