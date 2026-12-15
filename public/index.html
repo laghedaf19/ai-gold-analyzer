@@ -484,6 +484,7 @@ function detectSMT(gold,silver){
 function analyze(){
  if(!data.h4||!data.m15||!data.m5){alert("خاص بيانات H4 وM15 وM5 قبل التحليل.");return}
  const H=data.h4,M=data.m15,C=data.m5;
+ const smt=detectSMT(M,data.silverM15);
  if(H.length<30||M.length<30||C.length<40){alert("البيانات قليلة. حمّل على الأقل 30 شمعة H4 وM15 و40 شمعة M5.");return}
  const allRows=[...H,...M,...C];
  if(allRows.some(c=>![c.open,c.high,c.low,c.close].every(Number.isFinite)||c.high<c.low||c.open>c.high||c.open<c.low||c.close>c.high||c.close<c.low)){
@@ -556,7 +557,7 @@ function analyze(){
  $("liq").textContent=bullish?"القاع السابق مستهدف":refHigh?"القمة السابقة مستهدفة":"لا توجد سيولة محورية واضحة";
  $("setup").textContent=!sweep?"في انتظار سحب السيولة":bullish?"سحب القاع السابق ثم رجوع":"سحب القمة السابقة ثم رجوع";
  $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
- $("confidence").textContent=score+" / 7 شروط";
+ $("confidence").textContent=score+" / 7 شروط ICT · SMT اختياري";
  $("grade").textContent=gradeText;
  $("grade").style.color=grade==="A+"?"#35c58b":grade==="A"?"#69a9ff":grade==="B"?"#f3b95f":"#ff6878";
  $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
@@ -567,7 +568,8 @@ function analyze(){
   ["سحب السيولة M5",!!sweep,sweep?(bullish?"ذيل تحت القاع وإغلاق فوقه":"ذيل فوق القمة وإغلاق تحتها")+" · المستوى "+sweep.level.toFixed(2):"لم يظهر سحب مؤكد"],
   ["إعادة الاختبار",retest,retest?"رجوع للمستوى مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
   ["تأكيد CISD",cisd,cisd?(bullish?"إغلاق فوق افتتاح آخر شمعة هابطة ":"إغلاق تحت افتتاح آخر شمعة صاعدة ")+cisdLevel.toFixed(2):"ما تأكدش الإغلاق عبر افتتاح الشمعة المعاكسة"],
-  ["Order Block قوي",!!orderBlock,orderBlock?(bullish?"OB شرائي ":"OB بيعي ")+orderBlock.low.toFixed(2)+" – "+orderBlock.high.toFixed(2):"ما كاينش OB مؤكد بدفعة سعرية قوية"],
+  ["Order Block قوي",!!orderBlock,orderBlock?(bullish?"OB شرائي قوي · دفعة سعرية وغير مخترق ":"OB بيعي قوي · دفعة سعرية وغير مخترق ")+orderBlock.low.toFixed(2)+" – "+orderBlock.high.toFixed(2):"ما كاينش OB مستوفي شروط القوة والاندفاعة"],
+  ["SMT الذهب / الفضة",smt===(bullish?"SMT صاعد":"SMT هابط"),smt+" · تأكيد إضافي فقط، ماشي شرط للدخول"],
   ["FVG بعد CISD",fresh,fvg?(bullish?"FVG صاعد":"FVG هابط")+" · "+fvg.low.toFixed(2)+" – "+fvg.high.toFixed(2)+(fresh?"":" · قديم، انتظر فجوة جديدة"):"ما ظهرتش فجوة حديثة بعد CISD"],
   ["إعادة اختبار FVG",fvgRetest,fvgRetest?"رجوع للمنطقة مع إغلاق تأكيدي":"مازال ما رجعش للـ FVG بإغلاق تأكيدي"]
  ];
@@ -628,6 +630,10 @@ async function loadLive(){
    if(rows.length<30)throw Error(`شموع ${key.toUpperCase()} المغلقة غير كافية`);return[key,rows];
   }));
   results.forEach(([k,v])=>data[k]=v);
+  try{
+   const sr=await fetch("https://biquote.io/api/XAGUSD/ohlc?interval=15m&limit=192",{cache:"no-store"});
+   if(sr.ok){const sj=await sr.json();if(Array.isArray(sj.bars))data.silverM15=sj.bars.filter(b=>b.isOpen===false).map(b=>({time:b.openTime,open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close)})).filter(b=>[b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=b.low).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));}
+  }catch(_){data.silverM15=null;}
   if(typeof window.trackSignalOutcomes==="function")window.trackSignalOutcomes(data.m5);
   let quoteNote="",quotePrice=null,quoteLabel="";
   try{const qres=await fetch("https://biquote.io/api/XAUUSD?allowStale=true",{cache:"no-store"});if(qres.ok){const q=await qres.json();if(Number.isFinite(Number(q.mid))){quotePrice=Number(q.mid);quoteLabel=`سعر BiQuote · ${q.stale?"آخر سعر قديم":"مباشر"} · ${q.source||""}`;quoteNote=q.stale?"تنبيه: آخر سعر قديم/السوق قد يكون مغلقاً.":"السعر اللحظي تم تحديثه.";}}}catch(_){quoteNote="تعذر تحديث السعر اللحظي؛ التحليل مبني على آخر شمعة مغلقة.";}
