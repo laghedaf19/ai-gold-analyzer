@@ -248,8 +248,8 @@ async function monitor(env) {
   // A new liquidity sweep has a different sweepTime and can trigger a fresh notification.
   // Notify only for a fully confirmed setup based on closed M5 candles.
   if (!["BUY", "SELL"].includes(signal.side) ||
-      !["A+", "A"].includes(signal.grade) ||
-      signal.score !== 6 ||
+      signal.grade !== "A+" ||
+      signal.score !== 7 ||
       !signal.sweepTime ||
       !Number.isFinite(Number(signal.sweepLevel))) return;
   const entry = Number(signal.entry);
