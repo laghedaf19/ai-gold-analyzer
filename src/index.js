@@ -2,6 +2,15 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8" }
 });
 
+function averageTrueRange(c, n = 14) {
+  let sum = 0, count = 0;
+  for (let i = Math.max(1, c.length - n); i < c.length; i++) {
+    const tr = Math.max(c[i].high - c[i].low, Math.abs(c[i].high - c[i - 1].close), Math.abs(c[i].low - c[i - 1].close));
+    if (Number.isFinite(tr)) { sum += tr; count++; }
+  }
+  return count ? sum / count : 0;
+}
+
 function pivots(c, n = 2) {
   const highs = [], lows = [];
   for (let i = n; i < c.length - n; i++) {
@@ -82,13 +91,21 @@ function analyze(H, M, C) {
         : { side: "bear", low: C[i].high, high: C[i - 2].low, index: i };
   }
   const fresh = !!fvg && fvg.index >= C.length - 8;
+  let fvgRetestIndex = -1;
+  if (fvg) for (let i = fvg.index + 1; i < C.length; i++) {
+    const overlaps = C[i].low <= fvg.high && C[i].high >= fvg.low;
+    const midpoint = (fvg.low + fvg.high) / 2;
+    const rejection = bullish ? C[i].close > midpoint : C[i].close < midpoint;
+    if (overlaps && rejection) fvgRetestIndex = i;
+  }
+  const fvgRetest = fvgRetestIndex === C.length - 1;
   const orderBlock = cisd ? findStrongOrderBlock(C, sweep?.i ?? 0, cisdIndex, bullish) : null;
-  const checks = [!!(bullish ? refLow : refHigh), !!sweep, retest, cisd, !!orderBlock, fresh];
+  const checks = [!!(bullish ? refLow : refHigh), !!sweep, retest, cisd, !!orderBlock, fresh, fvgRetest];
   const score = checks.filter(Boolean).length;
   const aligned = bullish ? bull4 : bear4, opposed = bullish ? bear4 : bull4;
-  const grade = score === 6 && aligned ? "A+" : score === 6 && !opposed ? "A" : score >= 5 ? "B" : "NO TRADE";
+  const grade = score === 7 && aligned ? "A+" : "NO TRADE";
   let side = "WAIT", entry = null, sl = null, tp = null;
-  if ((grade === "A+" || grade === "A") && sweep && fvg && fresh && !opposed) {
+  if (grade === "A+" && aligned && sweep && fvg && fresh && fvgRetest && !opposed) {
     side = bullish ? "BUY" : "SELL";
     entry = last.close;
     const invalidated = bullish
@@ -100,7 +117,9 @@ function analyze(H, M, C) {
     const buffer = Math.max(0.05, Math.abs(entry) * 0.00002);
     sl = bullish ? structuralExtreme - buffer : structuralExtreme + buffer;
     const risk = Math.abs(entry - sl), valid = bullish ? sl < entry : sl > entry;
-    if (!invalidated && valid && Number.isFinite(risk) && risk > 0) tp = bullish ? entry + 2 * risk : entry - 2 * risk;
+    const atr = averageTrueRange(C, 14);
+    const maxRisk = Math.min(5, Math.max(1.5, atr * 1.5));
+    if (!invalidated && valid && Number.isFinite(risk) && risk > 0 && risk <= maxRisk) tp = bullish ? entry + 2 * risk : entry - 2 * risk;
     else { side = "WAIT"; entry = sl = tp = null; }
   }
   return {
@@ -110,7 +129,7 @@ function analyze(H, M, C) {
     cisdTime: cisd ? (C[cisdIndex].time || String(cisdIndex)) : "",
     cisdLevel, orderBlock: orderBlock ? { low: orderBlock.low, high: orderBlock.high, time: C[orderBlock.index]?.time || "" } : null,
     stopDistance: entry !== null && sl !== null ? Math.abs(entry - sl) : null,
-    fvg: fvg ? { low: fvg.low, high: fvg.high, time: C[fvg.index]?.time || "" } : null
+    fvg: fvg ? { low: fvg.low, high: fvg.high, time: C[fvg.index]?.time || "", retestTime: fvgRetest ? (C[fvgRetestIndex]?.time || "") : "" } : null
   };
 }
 
