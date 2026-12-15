@@ -548,7 +548,7 @@ function analyze(){
  $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
  $("price").textContent=last.close.toFixed(2);$("priceNote").textContent="آخر إغلاق M5 · السعر اللحظي يظهر بعد التحميل";
  const items=[
-  ["H4 · فلتر الاتجاه",!opposed,"الاتجاه: "+bias+(aligned?" · متوافق مع "+sideName:opposed?" · يعاكس "+sideName:" · محايد")],
+  ["H4 · فلتر الاتجاه",aligned,"الاتجاه: "+bias+(aligned?" · متوافق مع "+sideName:opposed?" · يعاكس "+sideName:" · محايد")],
   ["سيولة M15",!!(bullish?refLow:refHigh),bullish?"القاع السابق مستهدف":"القمة السابقة مستهدفة"],
   ["سحب السيولة M5",!!sweep,sweep?(bullish?"ذيل تحت القاع وإغلاق فوقه":"ذيل فوق القمة وإغلاق تحتها")+" · المستوى "+sweep.level.toFixed(2):"لم يظهر سحب مؤكد"],
   ["إعادة الاختبار",retest,retest?"رجوع للمستوى مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
