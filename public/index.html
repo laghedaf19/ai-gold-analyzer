@@ -442,6 +442,15 @@ function pivots(c,n=2){
  return {highs,lows};
 }
 
+function averageTrueRange(c,n=14){
+ let sum=0,count=0;
+ for(let i=Math.max(1,c.length-n);i<c.length;i++){
+  const tr=Math.max(c[i].high-c[i].low,Math.abs(c[i].high-c[i-1].close),Math.abs(c[i].low-c[i-1].close));
+  if(Number.isFinite(tr)){sum+=tr;count++;}
+ }
+ return count?sum/count:0;
+}
+
 function findStrongOrderBlock(c,start,end,bullish){
  const avgBody=c.slice(Math.max(0,end-20),end).reduce((v,x)=>v+Math.abs(x.close-x.open),0)/Math.max(1,Math.min(20,end));
  for(let i=end-1;i>=Math.max(start,end-12);i--){
@@ -503,28 +512,37 @@ function analyze(){
    fvg=bullish?{side:"bull",low:C[i-2].high,high:C[i].low,index:i}:{side:"bear",low:C[i].high,high:C[i-2].low,index:i};
  }
  const fresh=!!fvg&&fvg.index>=C.length-8;
+ let fvgRetestIndex=-1;
+ if(fvg)for(let i=fvg.index+1;i<C.length;i++){
+  const overlaps=C[i].low<=fvg.high&&C[i].high>=fvg.low;
+  const midpoint=(fvg.low+fvg.high)/2;
+  const rejection=bullish?C[i].close>midpoint:C[i].close<midpoint;
+  if(overlaps&&rejection)fvgRetestIndex=i;
+ }
+ const fvgRetest=fvgRetestIndex===C.length-1;
  const orderBlock=cisd?findStrongOrderBlock(C,sweep?.i??0,cisdIndex,bullish):null;
- const checks=[!!(bullish?refLow:refHigh),!!sweep,retest,cisd,!!orderBlock,fresh];
+ const checks=[!!(bullish?refLow:refHigh),!!sweep,retest,cisd,!!orderBlock,fresh,fvgRetest];
  const score=checks.filter(Boolean).length;
  const aligned=bullish?bull4:bear4,opposed=bullish?bear4:bull4;
- const grade=score===6&&aligned?"A+":score===6&&!opposed?"A":score>=5?"B":"NO TRADE";
- const gradeText=grade==="A+"?"A+ · متوافق مع اتجاه H4":grade==="A"?"A · مكتمل وH4 محايد":grade==="B"?"B · مراقبة فقط، لا دخول":"NO TRADE · الشروط غير مكتملة";
+ const grade=score===7&&aligned?"A+":"NO TRADE";
+ const gradeText=grade==="A+"?"A+ · متوافق مع اتجاه H4 + إعادة اختبار FVG":"NO TRADE · خاص جميع الشروط واتجاه H4 يكون واضح";
  let side="WAIT",entry=null,sl=null,tp=null;
- if((grade==="A+"||grade==="A")&&sweep&&fvg&&fresh&&!opposed){
+ if(grade==="A+"&&aligned&&sweep&&fvg&&fresh&&fvgRetest&&!opposed){
   side=bullish?"BUY":"SELL";entry=last.close;
   const invalidated=bullish?C.slice(sweep.i+1).some(x=>x.low<sweep.extreme):C.slice(sweep.i+1).some(x=>x.high>sweep.extreme);
   const structuralExtreme=bullish?Math.min(sweep.extreme,orderBlock?.low??sweep.extreme):Math.max(sweep.extreme,orderBlock?.high??sweep.extreme);
   const buffer=Math.max(0.05,Math.abs(entry)*0.00002);
   sl=bullish?structuralExtreme-buffer:structuralExtreme+buffer;
   const risk=Math.abs(entry-sl),valid=bullish?sl<entry:sl>entry;
-  if(!invalidated&&valid&&Number.isFinite(risk)&&risk>0)tp=bullish?entry+2*risk:entry-2*risk;
+  const atr=averageTrueRange(C,14),maxRisk=Math.min(5,Math.max(1.5,atr*1.5));
+  if(!invalidated&&valid&&Number.isFinite(risk)&&risk>0&&risk<=maxRisk)tp=bullish?entry+2*risk:entry-2*risk;
   else{side="WAIT";entry=sl=tp=null;}
  }
  $("bias").textContent=bias;
  $("liq").textContent=bullish?"القاع السابق مستهدف":refHigh?"القمة السابقة مستهدفة":"لا توجد سيولة محورية واضحة";
  $("setup").textContent=!sweep?"في انتظار سحب السيولة":bullish?"سحب القاع السابق ثم رجوع":"سحب القمة السابقة ثم رجوع";
  $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
- $("confidence").textContent=score+" / 6 شروط";
+ $("confidence").textContent=score+" / 7 شروط";
  $("grade").textContent=gradeText;
  $("grade").style.color=grade==="A+"?"#35c58b":grade==="A"?"#69a9ff":grade==="B"?"#f3b95f":"#ff6878";
  $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
@@ -536,7 +554,8 @@ function analyze(){
   ["إعادة الاختبار",retest,retest?"رجوع للمستوى مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
   ["تأكيد CISD",cisd,cisd?(bullish?"إغلاق فوق افتتاح آخر شمعة هابطة ":"إغلاق تحت افتتاح آخر شمعة صاعدة ")+cisdLevel.toFixed(2):"ما تأكدش الإغلاق عبر افتتاح الشمعة المعاكسة"],
   ["Order Block قوي",!!orderBlock,orderBlock?(bullish?"OB شرائي ":"OB بيعي ")+orderBlock.low.toFixed(2)+" – "+orderBlock.high.toFixed(2):"ما كاينش OB مؤكد بدفعة سعرية قوية"],
-  ["FVG بعد CISD",fresh,fvg?(bullish?"FVG صاعد":"FVG هابط")+" · "+fvg.low.toFixed(2)+" – "+fvg.high.toFixed(2)+(fresh?"":" · قديم، انتظر فجوة جديدة"):"ما ظهرتش فجوة حديثة بعد CISD"]
+  ["FVG بعد CISD",fresh,fvg?(bullish?"FVG صاعد":"FVG هابط")+" · "+fvg.low.toFixed(2)+" – "+fvg.high.toFixed(2)+(fresh?"":" · قديم، انتظر فجوة جديدة"):"ما ظهرتش فجوة حديثة بعد CISD"],
+  ["إعادة اختبار FVG",fvgRetest,fvgRetest?"رجوع للمنطقة مع إغلاق تأكيدي":"مازال ما رجعش للـ FVG بإغلاق تأكيدي"]
  ];
  $("checklist").innerHTML=items.map(([n,ok,detail],i)=>'<div class="step"><span class="name">'+n+' · '+detail+'</span><span class="status '+(i===0?"info":ok?"ok":"no")+'">'+(i===0?"CONTEXT":ok?"FOUND":"NOT FOUND")+'</span></div>').join("");
  $("cisdValue").textContent=cisd&&cisdLevel!==null?cisdLevel.toFixed(2):"—";
