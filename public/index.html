@@ -973,7 +973,7 @@ $("liveLoad").addEventListener("click",loadLive);
    $("detailTitle").textContent=x.side+" XAUUSD · "+statusLabel(x);
    const ev=(x.events||[]).map(e=>'<div class="event-line">'+safe(e.label)+'<br><small>'+safe(e.time)+'</small></div>').join("")||'<p class="hint">ما كايناش أحداث مسجلة.</p>';
    $("detailBody").innerHTML='<div class="detail-grid">'+[
-     ["الدخول",x.entry],["وقف الخسارة",x.sl],["TP1 · 50%",x.tp1],["TP2 · 75%",x.tp2],["TP3 · 100%",x.tp3||x.tp],["النقاط المحققة",x.closedTime?money(Math.abs(Number(x.entry)-Number(x.status==="SL"?x.sl:(x.filled>=100?x.tp3:x.tp1)))*100)+" Pips":"—"],["الكمية المحققة",String(x.filled||0)+"%"],["النتيجة",money(x.realizedR||0)+" R"]
+     ["الدخول",x.entry],["وقف الخسارة",x.sl],["TP1 · 50%",x.tp1],["TP2 · 75%",x.tp2],["TP3 · 100%",x.tp3||x.tp],["النقاط المحققة",x.status==="SL"?money(Math.abs(Number(x.entry)-Number(x.sl))*100)+" Pips خسارة":Number(x.filled)>0?money(Math.abs(Number(x.entry)-Number(x.filled>=100?x.tp3:x.filled>=75?x.tp2:x.tp1))*100)+" Pips":"—"],["الكمية المحققة",String(x.filled||0)+"%"],["النتيجة",money(x.realizedR||0)+" R"]
    ].map(a=>'<div class="detail-cell"><small>'+a[0]+'</small><b>'+safe(a[1])+'</b></div>').join("")+'</div><h3 class="section">تسلسل الصفقة</h3>'+ev+'<p class="journal-note">التتبع يعتمد على شموع M5 المغلقة من مصدر البيانات. إذا ضرب SL وTP داخل نفس الشمعة، كنحسبو SL أولاً كافتراض محافظ.</p>';
    backdrop.classList.add("open");
  }
