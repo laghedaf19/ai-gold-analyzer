@@ -81,13 +81,13 @@ function analyze(H, M, C, silverM15 = null) {
   }
   const bullish = sweep?.side === "bull";
   let retest = false, retestIndex = -1;
-  if (sweep) for (let i = sweep.i + 1; i < C.length; i++) {
+  if (sweep) for (let i = sweep.i + 1; i < Math.min(C.length, sweep.i + 13); i++) {
     const touched = C[i].low <= sweep.level && C[i].high >= sweep.level;
     const rejected = bullish ? C[i].close > sweep.level : C[i].close < sweep.level;
     if (touched && rejected) { retest = true; retestIndex = i; break; }
   }
   let cisd = false, cisdIndex = -1, cisdLevel = null;
-  if (retest) for (let i = retestIndex + 1; i < C.length; i++) {
+  if (retest) for (let i = retestIndex + 1; i < Math.min(C.length, retestIndex + 13); i++) {
     let level = null;
     for (let j = i - 1; j > retestIndex; j--) {
       const opposing = bullish ? C[j].close < C[j].open : C[j].close > C[j].open;
@@ -104,24 +104,24 @@ function analyze(H, M, C, silverM15 = null) {
         ? { side: "bull", low: C[i - 2].high, high: C[i].low, index: i }
         : { side: "bear", low: C[i].high, high: C[i - 2].low, index: i };
   }
-  const fresh = !!fvg && fvg.index >= C.length - 8;
+  const fresh = !!fvg && fvg.index >= C.length - 12;
   let fvgRetestIndex = -1;
-  if (fvg) for (let i = fvg.index + 1; i < C.length; i++) {
+  if (fvg) for (let i = fvg.index + 1; i < C.length && i <= fvg.index + 8; i++) {
     const overlaps = C[i].low <= fvg.high && C[i].high >= fvg.low;
     const midpoint = (fvg.low + fvg.high) / 2;
     const rejection = bullish ? C[i].close > midpoint : C[i].close < midpoint;
-    if (overlaps && rejection) fvgRetestIndex = i;
+    if (overlaps && rejection) { fvgRetestIndex = i; break; }
   }
-  const fvgRetest = fvgRetestIndex === C.length - 1;
+  const fvgRetest = fvgRetestIndex >= 0 && fvgRetestIndex >= C.length - 8;
   const orderBlock = cisd ? findStrongOrderBlock(C, sweep?.i ?? 0, cisdIndex, bullish) : null;
   const smt = detectSmt(M, silverM15);
   const smtAligned = smt === (bullish ? "bullish" : "bearish");
-  const checks = [!!(bullish ? refLow : refHigh), !!sweep, retest, cisd, !!orderBlock, fresh, fvgRetest];
+  const checks = [!!(bullish ? refLow : refHigh), !!sweep, retest, cisd, fresh, fvgRetest];
   const score = checks.filter(Boolean).length;
   const aligned = bullish ? bull4 : bear4, opposed = bullish ? bear4 : bull4;
-  const grade = score === 7 && aligned ? "A+" : "NO TRADE";
+  const grade = score === 6 ? (aligned ? "A+" : opposed ? "B" : "A") : "NO TRADE";
   let side = "WAIT", entry = null, sl = null, tp = null;
-  if (grade === "A+" && aligned && sweep && fvg && fresh && fvgRetest && !opposed) {
+  if (score === 6 && sweep && fvg && fresh && fvgRetest) {
     side = bullish ? "BUY" : "SELL";
     entry = last.close;
     const invalidated = bullish
@@ -266,8 +266,8 @@ async function monitor(env) {
   // A new liquidity sweep has a different sweepTime and can trigger a fresh notification.
   // Notify only for a fully confirmed setup based on closed M5 candles.
   if (!["BUY", "SELL"].includes(signal.side) ||
-      signal.grade !== "A+" ||
-      signal.score !== 7 ||
+      !["A+", "A", "B"].includes(signal.grade) ||
+      signal.score !== 6 ||
       !signal.sweepTime ||
       !Number.isFinite(Number(signal.sweepLevel))) return;
   const entry = Number(signal.entry);
