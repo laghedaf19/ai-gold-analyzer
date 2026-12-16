@@ -507,13 +507,13 @@ function analyze(){
  }
  const bullish=sweep?.side==="bull",sideName=bullish?"BUY":"SELL";
  let retest=false,retestIndex=-1;
- if(sweep)for(let i=sweep.i+1;i<C.length;i++){
+ if(sweep)for(let i=sweep.i+1;i<Math.min(C.length,sweep.i+13);i++){
   const touched=C[i].low<=sweep.level&&C[i].high>=sweep.level;
   const rejected=bullish?C[i].close>sweep.level:C[i].close<sweep.level;
   if(touched&&rejected){retest=true;retestIndex=i;break;}
  }
  let cisd=false,cisdLevel=null,cisdIndex=-1;
- if(retest)for(let i=retestIndex+1;i<C.length;i++){
+ if(retest)for(let i=retestIndex+1;i<Math.min(C.length,retestIndex+13);i++){
   let level=null;
   for(let j=i-1;j>retestIndex;j--){
    const opposing=bullish?C[j].close<C[j].open:C[j].close>C[j].open;
@@ -526,23 +526,23 @@ function analyze(){
   if(bullish?C[i].low>C[i-2].high:C[i].high<C[i-2].low)
    fvg=bullish?{side:"bull",low:C[i-2].high,high:C[i].low,index:i}:{side:"bear",low:C[i].high,high:C[i-2].low,index:i};
  }
- const fresh=!!fvg&&fvg.index>=C.length-8;
+ const fresh=!!fvg&&fvg.index>=C.length-12;
  let fvgRetestIndex=-1;
- if(fvg)for(let i=fvg.index+1;i<C.length;i++){
+ if(fvg)for(let i=fvg.index+1;i<C.length&&i<=fvg.index+8;i++){
   const overlaps=C[i].low<=fvg.high&&C[i].high>=fvg.low;
   const midpoint=(fvg.low+fvg.high)/2;
   const rejection=bullish?C[i].close>midpoint:C[i].close<midpoint;
-  if(overlaps&&rejection)fvgRetestIndex=i;
+  if(overlaps&&rejection){fvgRetestIndex=i;break;}
  }
- const fvgRetest=fvgRetestIndex===C.length-1;
+ const fvgRetest=fvgRetestIndex>=0&&fvgRetestIndex>=C.length-8;
  const orderBlock=cisd?findStrongOrderBlock(C,sweep?.i??0,cisdIndex,bullish):null;
- const checks=[!!(bullish?refLow:refHigh),!!sweep,retest,cisd,!!orderBlock,fresh,fvgRetest];
+ const checks=[!!(bullish?refLow:refHigh),!!sweep,retest,cisd,fresh,fvgRetest];
  const score=checks.filter(Boolean).length;
  const aligned=bullish?bull4:bear4,opposed=bullish?bear4:bull4;
- const grade=score===7&&aligned?"A+":"NO TRADE";
- const gradeText=grade==="A+"?"A+ · متوافق مع اتجاه H4 + إعادة اختبار FVG":"NO TRADE · خاص جميع الشروط واتجاه H4 يكون واضح";
+ const grade=score===6?(aligned?"A+":opposed?"B":"A"):"NO TRADE";
+ const gradeText=grade==="A+"?"A+ · متوافق مع اتجاه H4":grade==="A"?"A · اتجاه H4 محايد":"B · الإشارة عكس اتجاه H4";
  let side="WAIT",entry=null,sl=null,tp=null;
- if(grade==="A+"&&aligned&&sweep&&fvg&&fresh&&fvgRetest&&!opposed){
+ if(score===6&&sweep&&fvg&&fresh&&fvgRetest){
   side=bullish?"BUY":"SELL";entry=last.close;
   const invalidated=bullish?C.slice(sweep.i+1).some(x=>x.low<sweep.extreme):C.slice(sweep.i+1).some(x=>x.high>sweep.extreme);
   const structuralExtreme=bullish?Math.min(sweep.extreme,orderBlock?.low??sweep.extreme):Math.max(sweep.extreme,orderBlock?.high??sweep.extreme);
@@ -557,18 +557,18 @@ function analyze(){
  $("liq").textContent=bullish?"القاع السابق مستهدف":refHigh?"القمة السابقة مستهدفة":"لا توجد سيولة محورية واضحة";
  $("setup").textContent=!sweep?"في انتظار سحب السيولة":bullish?"سحب القاع السابق ثم رجوع":"سحب القمة السابقة ثم رجوع";
  $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
- $("confidence").textContent=score+" / 7 شروط ICT · SMT اختياري";
+ $("confidence").textContent=score+" / 6 شروط أساسية · OB وSMT اختياريان";
  $("grade").textContent=gradeText;
  $("grade").style.color=grade==="A+"?"#35c58b":grade==="A"?"#69a9ff":grade==="B"?"#f3b95f":"#ff6878";
  $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
  $("price").textContent=last.close.toFixed(2);$("priceNote").textContent="آخر إغلاق M5 · السعر اللحظي يظهر بعد التحميل";
  const items=[
-  ["H4 · فلتر الاتجاه",aligned,"الاتجاه: "+bias+(aligned?" · متوافق مع "+sideName:opposed?" · يعاكس "+sideName:" · محايد")],
+  ["H4 · سياق الاتجاه",true,"الاتجاه: "+bias+(aligned?" · متوافق مع "+sideName:opposed?" · عكس "+sideName:" · محايد")],
   ["سيولة M15",!!(bullish?refLow:refHigh),bullish?"القاع السابق مستهدف":"القمة السابقة مستهدفة"],
   ["سحب السيولة M5",!!sweep,sweep?(bullish?"ذيل تحت القاع وإغلاق فوقه":"ذيل فوق القمة وإغلاق تحتها")+" · المستوى "+sweep.level.toFixed(2):"لم يظهر سحب مؤكد"],
   ["إعادة الاختبار",retest,retest?"رجوع للمستوى مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
   ["تأكيد CISD",cisd,cisd?(bullish?"إغلاق فوق افتتاح آخر شمعة هابطة ":"إغلاق تحت افتتاح آخر شمعة صاعدة ")+cisdLevel.toFixed(2):"ما تأكدش الإغلاق عبر افتتاح الشمعة المعاكسة"],
-  ["Order Block قوي",!!orderBlock,orderBlock?(bullish?"OB شرائي قوي · دفعة سعرية وغير مخترق ":"OB بيعي قوي · دفعة سعرية وغير مخترق ")+orderBlock.low.toFixed(2)+" – "+orderBlock.high.toFixed(2):"ما كاينش OB مستوفي شروط القوة والاندفاعة"],
+  ["Order Block · اختياري",!!orderBlock,orderBlock?(bullish?"OB شرائي ":"OB بيعي ")+orderBlock.low.toFixed(2)+" – "+orderBlock.high.toFixed(2):"ما تلقاش OB قوي · لا يمنع الإشارة"],
   ["SMT الذهب / الفضة",smt===(bullish?"SMT صاعد":"SMT هابط"),smt+" · تأكيد إضافي فقط، ماشي شرط للدخول"],
   ["FVG بعد CISD",fresh,fvg?(bullish?"FVG صاعد":"FVG هابط")+" · "+fvg.low.toFixed(2)+" – "+fvg.high.toFixed(2)+(fresh?"":" · قديم، انتظر فجوة جديدة"):"ما ظهرتش فجوة حديثة بعد CISD"],
   ["إعادة اختبار FVG",fvgRetest,fvgRetest?"رجوع للمنطقة مع إغلاق تأكيدي":"مازال ما رجعش للـ FVG بإغلاق تأكيدي"]
