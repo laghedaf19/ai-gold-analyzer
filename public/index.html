@@ -521,20 +521,29 @@ function analyze(){
   }
   if(level!==null&&(bullish?C[i].close>level:C[i].close<level)){cisd=true;cisdLevel=level;cisdIndex=i;break;}
  }
- let fvg=null;
- if(cisd)for(let i=Math.max(2,cisdIndex+2);i<C.length;i++){
-  if(bullish?C[i].low>C[i-2].high:C[i].high<C[i-2].low)
-   fvg=bullish?{side:"bull",low:C[i-2].high,high:C[i].low,index:i}:{side:"bear",low:C[i].high,high:C[i-2].low,index:i};
+ let fvg=null,fvgRetestIndex=-1;
+ if(cisd){
+  const allFvgs=[];
+  for(let i=Math.max(2,cisdIndex+2);i<C.length;i++){
+   if(bullish?C[i].low>C[i-2].high:C[i].high<C[i-2].low)
+    allFvgs.push(bullish?{side:"bull",low:C[i-2].high,high:C[i].low,index:i}:{side:"bear",low:C[i].high,high:C[i-2].low,index:i});
+  }
+  const recentFvgs=allFvgs.filter(x=>x.index>=C.length-12);
+  // Check newest-to-oldest so a newer untouched FVG cannot hide an earlier valid retest.
+  for(let k=recentFvgs.length-1;k>=0&&fvgRetestIndex<0;k--){
+   const candidate=recentFvgs[k];
+   for(let i=candidate.index+1;i<C.length&&i<=candidate.index+8;i++){
+    if(i<C.length-8)continue;
+    const overlaps=C[i].low<=candidate.high&&C[i].high>=candidate.low;
+    const midpoint=(candidate.low+candidate.high)/2;
+    const rejection=bullish?C[i].close>midpoint:C[i].close<midpoint;
+    if(overlaps&&rejection){fvg=candidate;fvgRetestIndex=i;break;}
+   }
+  }
+  if(!fvg)fvg=recentFvgs.at(-1)||allFvgs.at(-1)||null;
  }
  const fresh=!!fvg&&fvg.index>=C.length-12;
- let fvgRetestIndex=-1;
- if(fvg)for(let i=fvg.index+1;i<C.length&&i<=fvg.index+8;i++){
-  const overlaps=C[i].low<=fvg.high&&C[i].high>=fvg.low;
-  const midpoint=(fvg.low+fvg.high)/2;
-  const rejection=bullish?C[i].close>midpoint:C[i].close<midpoint;
-  if(overlaps&&rejection){fvgRetestIndex=i;break;}
- }
- const fvgRetest=fvgRetestIndex>=0&&fvgRetestIndex>=C.length-8;
+ const fvgRetest=fvgRetestIndex>=0;
  const orderBlock=cisd?findStrongOrderBlock(C,sweep?.i??0,cisdIndex,bullish):null;
  const checks=[!!(bullish?refLow:refHigh),!!sweep,retest,cisd,fresh,fvgRetest];
  const score=checks.filter(Boolean).length;
