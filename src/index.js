@@ -319,7 +319,8 @@ async function monitorPriceAlerts(env) {
 
 async function monitor(env) {
   if (!env.STATE || !env.TOKENS) throw new Error("STATE and TOKENS KV bindings must be configured");
-  await monitorPriceAlerts(env);\n  const [H, M, C, silverM15] = await Promise.all([
+  try { await monitorPriceAlerts(env); } catch (error) { console.error("Price alert monitor failed:", error); }
+  const [H, M, C, silverM15] = await Promise.all([
     getBars("4h", 180), getBars("15m", 192), getBars("5m", 288),
     getBars("15m", 192, "XAGUSD").catch(() => null)
   ]);
