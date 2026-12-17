@@ -293,13 +293,11 @@ async function handlePriceAlerts(request, env) {
 async function monitorPriceAlerts(env) {
   const alerts = await env.STATE.get("price-alerts", "json") || [];
   if (!alerts.length) return;
-  const response = await fetch("https://biquote.io/api/XAUUSD?allowStale=true", {
-    headers: { "cache-control": "no-cache" }
-  });
-  if (!response.ok) throw new Error("BiQuote live quote HTTP " + response.status);
-  const quote = await response.json();
-  const price = Number(quote.mid);
-  if (!Number.isFinite(price) || quote.stale === true) return;
+  // Use the same OHLC endpoint as the analyzer; evaluate the latest closed 1-minute candle.
+  const bars = await getBars("1m", 3);
+  const latest = bars.at(-1);
+  if (!latest || !Number.isFinite(latest.close)) throw new Error("BiQuote returned no valid closed 1-minute candle");
+  const price = latest.close;
   let changed = false;
   for (const alert of alerts) {
     if (alert.fired) continue;
@@ -362,7 +360,8 @@ async function monitor(env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/register-fcm") return registerFcm(request, env);\n    if (url.pathname === "/api/price-alerts") return handlePriceAlerts(request, env);
+    if (url.pathname === "/api/register-fcm") return registerFcm(request, env);
+    if (url.pathname === "/api/price-alerts") return handlePriceAlerts(request, env);
     if (url.pathname === "/api/health") return json({
       ok: true, tokensConfigured: !!env.TOKENS, stateConfigured: !!env.STATE,
       fcmConfigured: !!env.FCM_SERVICE_ACCOUNT_JSON
