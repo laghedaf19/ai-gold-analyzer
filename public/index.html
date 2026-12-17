@@ -335,14 +335,14 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
  </div>
  <section class="card alerts-panel" id="priceAlertsPanel" style="margin-top:14px">
   <h2 class="section">تنبيهات الأسعار</h2>
-  <p class="hint">حدد مستوى XAUUSD. التطبيق يفحصه عند تحديث السعر، ويعرض إشعاراً إذا وصل السعر إليه. المراقبة التلقائية تحتاج تفعيل زر المراقبة وبقاء التطبيق مفتوحاً والإنترنت متوفراً.</p>
+  <p class="hint">حدد مستوى XAUUSD وشرط الوصول إليه. يتم حفظ التنبيه على الخادم، ويفحص الخادم السعر تلقائياً كل 5 دقائق ويرسل إشعار الهاتف حتى إذا كان التطبيق مغلقاً، بشرط تفعيل إشعارات الهاتف والاتصال بالإنترنت.</p>
   <div class="price-alert-form">
    <label>السعر المستهدف<input id="priceAlertValue" type="number" inputmode="decimal" step="0.01" min="0" placeholder="مثال: 2650.00"></label>
    <label>شرط التنبيه<select id="priceAlertCondition"><option value="above">عندما يصل أو يتجاوز السعر</option><option value="below">عندما يصل أو ينخفض تحته</option></select></label>
    <button class="btn" id="addPriceAlert" type="button">إضافة التنبيه</button>
   </div>
   <div class="price-alert-list" id="priceAlertList"><div class="empty-history">مازال ما ضفتي حتى تنبيه.</div></div>
-  <div class="hint" id="priceAlertStatus" role="status">التنبيهات محفوظة على هاد الهاتف.</div>
+  <div class="hint" id="priceAlertStatus" role="status">جاري تحميل التنبيهات ومزامنتها مع الخادم...</div>
  </section>
 
  <section class="card alerts-panel" id="alertsPanel" style="margin-top:14px">
@@ -626,10 +626,22 @@ $("addPriceAlert").addEventListener("click",async()=>{
  const price=Number($("priceAlertValue").value),condition=$("priceAlertCondition").value;
  if(!Number.isFinite(price)||price<=0){$("priceAlertStatus").textContent="دخل سعر صحيح أكبر من صفر.";return;}
  const list=readPriceAlerts();list.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),price,condition,fired:false});
- savePriceAlerts(list);$("priceAlertValue").value="";renderPriceAlerts();
- $("priceAlertStatus").textContent="تزاد التنبيه. فعّل المراقبة باش يتفحص السعر تلقائياً.";
+ savePriceAlerts(list);renderPriceAlerts();
+ const btn=$("addPriceAlert");btn.disabled=true;btn.textContent="جاري حفظ التنبيه...";
+ try{
+  const result=await syncPriceAlertsToServer(list);
+  if(!result.ok)throw new Error("الخادم لم يؤكد حفظ التنبيه.");
+  $("priceAlertValue").value="";
+  $("priceAlertStatus").textContent="تم حفظ التنبيه على الخادم. الفحص تلقائي كل 5 دقائق.";
+ }catch(error){
+  $("priceAlertStatus").textContent="تعذر حفظ التنبيه على الخادم: "+error.message+" · أعد المحاولة.";
+  const current=readPriceAlerts().filter(a=>a.id!==list[0].id);
+  savePriceAlerts(current);renderPriceAlerts();
+ }finally{btn.disabled=false;btn.textContent="إضافة التنبيه";}
 });
 renderPriceAlerts();
+loadPriceAlertsFromServer();
+setInterval(loadPriceAlertsFromServer,60000);
 
 async function loadLive(){
  const btn=$("liveLoad"),status=$("liveStatus");btn.disabled=true;btn.textContent="جاري تحميل بيانات الذهب...";
