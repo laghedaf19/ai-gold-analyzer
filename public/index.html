@@ -615,27 +615,11 @@ function renderPriceAlerts(){
    catch(e){$("priceAlertStatus").textContent=e.message}
   }));
 }
-function checkPriceAlerts(price){
- if(!Number.isFinite(price))return;
- const list=readPriceAlerts();let changed=false;
- for(const a of list){
-  if(a.fired)continue;
-  const hit=a.condition==="above"?price>=a.price:price<=a.price;
-  if(!hit)continue;
-  a.fired=true;changed=true;
-  const title="تنبيه سعر الذهب XAUUSD";
-  const body="وصل السعر إلى "+price.toFixed(2)+" · المستوى المحدد "+Number(a.price).toFixed(2);
-  $("priceAlertStatus").textContent=body;
-  if("Notification" in window&&Notification.permission==="granted"){
-   try{new Notification(title,{body,icon:"/icons/icon-192.png"})}catch(_){}
-  }
- }
- if(changed){savePriceAlerts(list);renderPriceAlerts();}
-}
+function checkPriceAlerts(price){ /* Price alerts are evaluated by Cloudflare even when this app is closed. */ }
+
 $("addPriceAlert").addEventListener("click",async()=>{
  const price=Number($("priceAlertValue").value),condition=$("priceAlertCondition").value;
  if(!Number.isFinite(price)||price<=0){$("priceAlertStatus").textContent="دخل سعر صحيح أكبر من صفر.";return;}
- if("Notification" in window&&Notification.permission==="default"){try{await Notification.requestPermission()}catch(_){}}
  const list=readPriceAlerts();list.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),price,condition,fired:false});
  savePriceAlerts(list);$("priceAlertValue").value="";renderPriceAlerts();
  $("priceAlertStatus").textContent="تزاد التنبيه. فعّل المراقبة باش يتفحص السعر تلقائياً.";
