@@ -264,9 +264,62 @@ async function registerFcm(request, env) {
   }
 }
 
+async function handlePriceAlerts(request, env) {
+  if (!env.STATE) return json({ ok: false, error: "STATE KV binding is not configured" }, 503);
+  if (request.method === "GET") {
+    const alerts = await env.STATE.get("price-alerts", "json") || [];
+    return json({ ok: true, alerts });
+  }
+  if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  try {
+    const body = await request.json();
+    if (!Array.isArray(body.alerts) || body.alerts.length > 30)
+      return json({ ok: false, error: "Invalid alerts list (maximum 30)" }, 400);
+    const alerts = body.alerts.map(a => ({
+      id: String(a.id || "").slice(0, 80),
+      price: Number(a.price),
+      condition: a.condition === "below" ? "below" : "above",
+      fired: a.fired === true
+    })).filter(a => a.id && Number.isFinite(a.price) && a.price > 0);
+    if (alerts.length !== body.alerts.length) return json({ ok: false, error: "Invalid alert entry" }, 400);
+    await env.STATE.put("price-alerts", JSON.stringify(alerts));
+    return json({ ok: true, count: alerts.length });
+  } catch (error) {
+    console.error("Price alert save failed:", error);
+    return json({ ok: false, error: "Could not save price alerts" }, 500);
+  }
+}
+
+async function monitorPriceAlerts(env) {
+  const alerts = await env.STATE.get("price-alerts", "json") || [];
+  if (!alerts.length) return;
+  const response = await fetch("https://biquote.io/api/XAUUSD?allowStale=true", {
+    headers: { "cache-control": "no-cache" }
+  });
+  if (!response.ok) throw new Error("BiQuote live quote HTTP " + response.status);
+  const quote = await response.json();
+  const price = Number(quote.mid);
+  if (!Number.isFinite(price) || quote.stale === true) return;
+  let changed = false;
+  for (const alert of alerts) {
+    if (alert.fired) continue;
+    const hit = alert.condition === "above" ? price >= alert.price : price <= alert.price;
+    if (!hit) continue;
+    const sent = await sendFcm(env, {
+      title: "تنبيه سعر الذهب XAUUSD",
+      body: "وصل السعر إلى " + price.toFixed(2) + " · المستوى المحدد " + alert.price.toFixed(2)
+    });
+    if (sent > 0) {
+      alert.fired = true;
+      changed = true;
+    }
+  }
+  if (changed) await env.STATE.put("price-alerts", JSON.stringify(alerts));
+}
+
 async function monitor(env) {
   if (!env.STATE || !env.TOKENS) throw new Error("STATE and TOKENS KV bindings must be configured");
-  const [H, M, C, silverM15] = await Promise.all([
+  await monitorPriceAlerts(env);\n  const [H, M, C, silverM15] = await Promise.all([
     getBars("4h", 180), getBars("15m", 192), getBars("5m", 288),
     getBars("15m", 192, "XAGUSD").catch(() => null)
   ]);
@@ -308,7 +361,7 @@ async function monitor(env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/register-fcm") return registerFcm(request, env);
+    if (url.pathname === "/api/register-fcm") return registerFcm(request, env);\n    if (url.pathname === "/api/price-alerts") return handlePriceAlerts(request, env);
     if (url.pathname === "/api/health") return json({
       ok: true, tokensConfigured: !!env.TOKENS, stateConfigured: !!env.STATE,
       fcmConfigured: !!env.FCM_SERVICE_ACCOUNT_JSON
