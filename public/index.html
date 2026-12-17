@@ -593,10 +593,27 @@ updateSessionClocks();setInterval(updateSessionClocks,30000);renderSignalHistory
 
 function readPriceAlerts(){try{return JSON.parse(localStorage.getItem("goldPriceAlerts")||"[]")}catch(_){return[]}}
 function savePriceAlerts(list){try{localStorage.setItem("goldPriceAlerts",JSON.stringify(list))}catch(_){}}
+ async function syncPriceAlertsToServer(list){
+  const response=await fetch("/api/price-alerts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({alerts:list})});
+  if(!response.ok)throw new Error("تعذر حفظ التنبيهات على الخادم (HTTP "+response.status+")");
+  return response.json();
+ }
+ async function loadPriceAlertsFromServer(){
+  try{
+   const response=await fetch("/api/price-alerts",{cache:"no-store"});
+   if(!response.ok)return;
+   const result=await response.json();
+   if(result.ok&&Array.isArray(result.alerts)){savePriceAlerts(result.alerts);renderPriceAlerts();}
+  }catch(_){}
+ }
 function renderPriceAlerts(){
  const host=$("priceAlertList"),list=readPriceAlerts();if(!host)return;
  host.innerHTML=list.length?list.map(a=>'<div class="price-alert-row"><div><b>'+Number(a.price).toFixed(2)+'</b><br><small>'+(a.condition==="above"?"السعر يصل أو يتجاوز":"السعر يصل أو ينخفض تحت")+'</small> '+(a.fired?'<div class="alert-fired">تم تفعيل التنبيه</div>':'')+'</div><button class="btn secondary" type="button" data-alert-id="'+a.id+'">حذف</button></div>').join(""):'<div class="empty-history">مازال ما ضفتي حتى تنبيه.</div>';
- host.querySelectorAll("button[data-alert-id]").forEach(b=>b.addEventListener("click",()=>{savePriceAlerts(readPriceAlerts().filter(a=>a.id!==b.dataset.alertId));renderPriceAlerts()}));
+ host.querySelectorAll("button[data-alert-id]").forEach(b=>b.addEventListener("click",async()=>{
+   const list=readPriceAlerts().filter(a=>a.id!==b.dataset.alertId);savePriceAlerts(list);renderPriceAlerts();
+   try{await syncPriceAlertsToServer(list);$("priceAlertStatus").textContent="تم حذف التنبيه من الخادم."}
+   catch(e){$("priceAlertStatus").textContent=e.message}
+  }));
 }
 function checkPriceAlerts(price){
  if(!Number.isFinite(price))return;
