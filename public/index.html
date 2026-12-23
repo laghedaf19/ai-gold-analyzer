@@ -256,15 +256,15 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
 <body>
 <div class="wrap">
  <header class="top" id="home">
-  <div class="brand"><div class="logo">Au</div><div><h1>AI GOLD ANALYZER</h1><p>ICT MULTI-TIMEFRAME • XAUUSD</p></div></div>
-  <div class="pill">● ICT RULE ENGINE · v0.3</div>
+  <div class="brand"><div class="logo">Au</div><div><h1>AI GOLD ANALYZER</h1><p>CRT MULTI-TIMEFRAME • XAUUSD</p></div></div>
+  <div class="pill">● CRT RULE ENGINE · v0.4</div>
  </header>
 
  <div class="grid">
   <section class="card market-panel" id="marketPanel">
    <div class="market">
     <div><div class="symbol">GOLD / U.S. DOLLAR</div><div class="price" id="price">—</div><div class="sub" id="priceNote">السعر المباشر من BiQuote · UTC</div></div>
-    <div class="goldtag">XAUUSD <span style="color:#9aabc2">·</span> ICT</div>
+    <div class="goldtag">XAUUSD <span style="color:#9aabc2">·</span> CRT</div>
    </div>
    <div class="chartbox">
     <iframe title="TradingView XAUUSD chart" src="https://www.tradingview.com/widgetembed/?frameElementId=tv_gold&symbol=OANDA%3AXAUUSD&interval=5&hidesidetoolbar=1&symboledit=1&saveimage=1&toolbarbg=0b1220&theme=dark&style=1&timezone=Etc%2FUTC&withdateranges=1&hideideas=1&studies=%5B%5D&locale=en" allowtransparency="true" scrolling="no"></iframe>
@@ -286,20 +286,18 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
    </div>
    <h2 class="section" style="margin-top:18px">CRT CHECKLIST</h2>
    <div class="steps" id="checklist">
-    <div class="step"><span class="name">اتجاه H4</span><span class="status">WAITING</span></div>
-    <div class="step"><span class="name">سيولة M15</span><span class="status">WAITING</span></div>
-    <div class="step"><span class="name">سحب السيولة M5</span><span class="status">WAITING</span></div>
-    <div class="step"><span class="name">كسر الهيكل MSS</span><span class="status">WAITING</span></div>
-    <div class="step"><span class="name">FVG</span><span class="status">WAITING</span></div>
-    <div class="step"><span class="name">تأكيد CISD</span><span class="status">WAITING</span></div>\n     <div class="step"><span class="name">إعادة اختبار FVG</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">شمعة CRT · H4</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">Sweep · M15</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">Displacement + كسر البنية · M5</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">اتجاه H4 · سياق فقط</span><span class="status">CONTEXT</span></div>
    </div>
-   <h2 class="section" style="margin-top:16px">مستويات الدخول ICT بالأرقام</h2>
+   <h2 class="section" style="margin-top:16px">نطاق شمعة CRT بالأرقام</h2>
    <div class="levels" id="ictLevels">
-    <div class="level"><span>CISD · سعر التأكيد</span><b id="cisdValue">—</b></div>
-    <div class="level"><span>FVG · الحد السفلي</span><b id="fvgLow">—</b></div>
-    <div class="level"><span>FVG · الحد العلوي</span><b id="fvgHigh">—</b></div>
+    <div class="level"><span>تأكيد M5</span><b id="cisdValue">—</b></div>
+    <div class="level"><span>CRT Low · H4</span><b id="fvgLow">—</b></div>
+    <div class="level"><span>CRT High · H4</span><b id="fvgHigh">—</b></div>
    </div>
-   <p class="hint">CISD هو مستوى افتتاح آخر شمعة صاعدة تم كسرها بإغلاق M5. وFVG هي المنطقة بين الحدين، ماشي نقطة دخول مضمونة.</p>
+   <p class="hint">الدخول كيتأكد غير من بعد Sweep خارج High أو Low ديال شمعة H4، إغلاق M15 راجع داخل الرينج، ثم شمعة M5 قوية كتكسّر البنية.</p>
   </aside>
  </div>
 
@@ -796,7 +794,7 @@ $("liveLoad").addEventListener("click",loadLive);
  <article class="help-item"><b>🎯 تحليل وإشارة الذهب</b><p>كيعرض خلاصة التحليل: BUY أو SELL أو WAIT، مع درجة التوافق ومعلومات الصفقة.</p></article>
  <article class="help-item"><b>🧭 سياق H4</b><p>كيعطيك الاتجاه والبنية العامة للسوق. استعملو كسياق، ماشي كإشارة دخول بوحدو.</p></article>
  <article class="help-item"><b>💧 السيولة على M15</b><p>كتراقب القمم والقيعان القريبة اللي ممكن يتجمع حداها وقف الخسارة.</p></article>
- <article class="help-item"><b>⚡ تأكيد الدخول على M5</b><p>كتشوف تأكيدات الدخول بحال سحب السيولة وCISD وFVG حسب الشروط المعتمدة.</p></article>
+ <article class="help-item"><b>⚡ تأكيد الدخول على M5</b><p>كتراقب نطاق شمعة H4، ثم Sweep على M15، وبعدها Displacement وكسر البنية على M5.</p></article>
  <article class="help-item"><b>🛑 وقف الخسارة SL</b><p>المستوى اللي كتخرج عندو الصفقة إلا تحرك السعر ضدك؛ كيبان الثمن والمسافة بالـ Pips.</p></article>
  <article class="help-item"><b>🏁 الأهداف TP</b><p>مستويات جني الربح، مع ثمن كل هدف والمسافة ديالو بالـ Pips.</p></article>
  <article class="help-item"><b>📚 سجل الإشارات</b><p>كيجمع الإشارات المسجلة؛ ضغط على أي إشارة باش تشوف التفاصيل والتطور ديالها.</p></article>
