@@ -62,85 +62,77 @@ function detectSmt(gold, silver) {
 }
 
 function analyze(H, M, C) {
-  if (H.length < 2 || M.length < 8 || C.length < 12) return { side: "WAIT", score: 0, grade: "NO TRADE", bias: "neutral" };
-
-  // CRT range: the most recently completed H4 candle.
-  const rangeCandle = H.at(-1);
-  const rangeHigh = rangeCandle.high, rangeLow = rangeCandle.low;
-  if (!(rangeHigh > rangeLow)) return { side: "WAIT", score: 0, grade: "NO TRADE", bias: "neutral" };
-
-  const p4 = pivots(H, 2);
-  let bull4 = false, bear4 = false, bias = "neutral";
-  if (p4.highs.length >= 2 && p4.lows.length >= 2) {
-    const highs = p4.highs.slice(-2), lows = p4.lows.slice(-2);
-    bull4 = highs[1].p > highs[0].p && lows[1].p > lows[0].p;
-    bear4 = highs[1].p < highs[0].p && lows[1].p < lows[0].p;
+  if (H.length < 2 || M.length < 8 || C.length < 12)
+    return { side:"WAIT", score:0, grade:"NO TRADE", bias:"neutral" };
+  const rangeCandle=H.at(-1), rangeHigh=rangeCandle.high, rangeLow=rangeCandle.low;
+  if (!(rangeHigh>rangeLow)) return {side:"WAIT",score:0,grade:"NO TRADE",bias:"neutral"};
+  const p4=pivots(H,2); let bull4=false,bear4=false,bias="neutral";
+  if(p4.highs.length>=2&&p4.lows.length>=2){
+    const hs=p4.highs.slice(-2),ls=p4.lows.slice(-2);
+    bull4=hs[1].p>hs[0].p&&ls[1].p>ls[0].p;
+    bear4=hs[1].p<hs[0].p&&ls[1].p<ls[0].p;
   }
-  if (bull4) bias = "bullish"; else if (bear4) bias = "bearish";
-
-  // A valid M15 CRT sweep must pierce the H4 range and close back inside it.
-  let sweep = null;
-  const m15Start = Math.max(0, M.length - 16);
-  for (let i = m15Start; i < M.length; i++) {
-    const b = M[i];
-    if (b.high > rangeHigh && b.close < rangeHigh && b.close > rangeLow)
-      sweep = { side: "bear", i, level: rangeHigh, extreme: b.high, time: b.time || String(i) };
-    if (b.low < rangeLow && b.close > rangeLow && b.close < rangeHigh && (!sweep || i >= sweep.i))
-      sweep = { side: "bull", i, level: rangeLow, extreme: b.low, time: b.time || String(i) };
+  if(bull4)bias="bullish";else if(bear4)bias="bearish";
+  let sweep=null;
+  for(let i=Math.max(0,M.length-16);i<M.length;i++){
+    const b=M[i];
+    if(b.high>rangeHigh&&b.close<rangeHigh&&b.close>rangeLow)
+      sweep={side:"bear",i,level:rangeHigh,extreme:b.high,time:b.time||String(i)};
+    if(b.low<rangeLow&&b.close>rangeLow&&b.close<rangeHigh&&(!sweep||i>=sweep.i))
+      sweep={side:"bull",i,level:rangeLow,extreme:b.low,time:b.time||String(i)};
   }
-
-  const bullish = sweep?.side === "bull";
-  const last = C.at(-1);
-  const atr = averageTrueRange(C, 14);
-  let displacement = false, structureLevel = null;
-  if (sweep) {
-    const sweepStamp = Date.parse(M[sweep.i].time || "");
-    const afterSweep = C.filter((b, i) => {
-      if (i !== C.length - 1) return false;
-      const stamp = Date.parse(b.time || "");
-      return Number.isFinite(sweepStamp) && Number.isFinite(stamp) && stamp > sweepStamp;
-    });
-    if (afterSweep.length && C.length >= 5) {
-      const prior = C.slice(-5, -1);
-      structureLevel = bullish ? Math.max(...prior.map(x => x.high)) : Math.min(...prior.map(x => x.low));
-      const body = Math.abs(last.close - last.open);
-      const bodyStrong = atr > 0 && body >= atr * 0.55;
-      displacement = bodyStrong && (bullish
-        ? last.close > structureLevel && last.close > last.open
-        : last.close < structureLevel && last.close < last.open);
+  const bullish=sweep?.side==="bull",atr=averageTrueRange(C,14);
+  let cisd=false,fvg=null,retest=false,structureLevel=null,cisdIndex=-1,fvgIndex=-1;
+  if(sweep&&atr>0){
+    const sweepTime=Date.parse(M[sweep.i].time||"");
+    const first=C.findIndex(b=>Number.isFinite(sweepTime)&&Date.parse(b.time||"")>sweepTime);
+    const start=Math.max(2,first<0?C.length-30:first);
+    for(let i=start;i<C.length;i++){
+      const b=C[i],body=Math.abs(b.close-b.open);
+      if(body<atr*0.55||(bullish?b.close<=b.open:b.close>=b.open))continue;
+      let opposing=-1;
+      for(let k=i-1;k>=Math.max(start-1,i-8);k--){
+        if(bullish?C[k].close<C[k].open:C[k].close>C[k].open){opposing=k;break;}
+      }
+      if(opposing<0)continue;
+      const cisdLevel=C[opposing].open;
+      const cisdPassed=bullish?b.close>cisdLevel:b.close<cisdLevel;
+      if(!cisdPassed)continue;
+      cisd=true;cisdIndex=i;structureLevel=cisdLevel;
+      for(let j=i;j<Math.min(C.length,i+4);j++){
+        const a=C[j-2],z=C[j];
+        const gap=bullish?z.low>a.high:z.high<a.low;
+        if(gap){
+          fvg=bullish?{low:a.high,high:z.low}:{low:z.high,high:a.low};
+          fvgIndex=j;break;
+        }
+      }
+      if(fvg)break;
+    }
+    if(fvg&&fvgIndex<C.length-1){
+      const last=C.at(-1),mid=(fvg.low+fvg.high)/2;
+      const touched=last.low<=fvg.high&&last.high>=fvg.low;
+      retest=touched&&(bullish?last.close>mid&&last.close>last.open:last.close<mid&&last.close<last.open);
     }
   }
-
-  let side = "WAIT", entry = null, sl = null, tp = null;
-  if (sweep && displacement) {
-    entry = last.close;
-    const buffer = Math.max(0.05, atr * 0.08);
-    sl = bullish ? sweep.extreme - buffer : sweep.extreme + buffer;
-    const risk = Math.abs(entry - sl);
-    const valid = bullish ? sl < entry : sl > entry;
-    const riskReasonable = atr > 0 && risk > 0 && risk <= atr * 3;
-    if (valid && riskReasonable && Number.isFinite(risk)) {
-      side = bullish ? "BUY" : "SELL";
-      tp = bullish ? entry + risk * 2 : entry - risk * 2;
-    } else { entry = sl = tp = null; }
+  const last=C.at(-1);let side="WAIT",entry=null,sl=null,tp=null;
+  if(sweep&&cisd&&fvg&&retest){
+    entry=(fvg.low+fvg.high)/2;
+    const buffer=Math.max(0.05,atr*0.08);
+    sl=bullish?sweep.extreme-buffer:sweep.extreme+buffer;
+    const risk=Math.abs(entry-sl),valid=bullish?sl<entry:sl>entry;
+    if(valid&&risk>0&&risk<=atr*3&&Number.isFinite(risk)){
+      side=bullish?"BUY":"SELL";tp=bullish?entry+2*risk:entry-2*risk;
+    }else{entry=sl=tp=null;}
   }
-
-  const score = (sweep ? 1 : 0) + (displacement ? 1 : 0);
-  const aligned = bullish ? bull4 : bear4;
-  const grade = side === "WAIT" ? "NO TRADE" : aligned ? "A+" : "A";
-  return {
-    side, entry, sl, tp, score, grade, bias,
-    candleTime: last.time || "",
-    sweepTime: sweep?.time || "",
-    sweepLevel: sweep?.level ?? null,
-    sweepSide: sweep?.side || "",
-    sweepExtreme: sweep?.extreme ?? null,
-    rangeHigh, rangeLow, rangeTime: rangeCandle.time || "",
-    structureLevel,
-    stopDistance: entry !== null && sl !== null ? Math.abs(entry - sl) : null
-  };
+  const score=[!!sweep,cisd,!!fvg,retest].filter(Boolean).length;
+  const grade=side==="WAIT"?"NO TRADE":(bullish?bull4:bear4)?"A+":"A";
+  return {side,entry,sl,tp,score,grade,bias,candleTime:last.time||"",sweepTime:sweep?.time||"",
+    sweepLevel:sweep?.level??null,sweepSide:sweep?.side||"",sweepExtreme:sweep?.extreme??null,
+    rangeHigh,rangeLow,rangeTime:rangeCandle.time||"",structureLevel,
+    cisdTime:cisdIndex>=0?C[cisdIndex].time||"": "",fvgLow:fvg?.low??null,fvgHigh:fvg?.high??null,
+    fvgTime:fvgIndex>=0?C[fvgIndex].time||"": "",stopDistance:entry!==null&&sl!==null?Math.abs(entry-sl):null};
 }
-
 async function getBars(interval, limit, symbol = "XAUUSD") {
   const response = await fetch(`https://biquote.io/api/${symbol}/ohlc?interval=${interval}&limit=${limit}`, {
     headers: { "cache-control": "no-cache" }
@@ -310,7 +302,7 @@ async function monitor(env) {
   // Notify only for a fully confirmed setup based on closed M5 candles.
   if (!["BUY", "SELL"].includes(signal.side) ||
       !["A+", "A", "B"].includes(signal.grade) ||
-      signal.score !== 6 ||
+      signal.score !== 4 ||
       !signal.sweepTime ||
       !Number.isFinite(Number(signal.sweepLevel))) return;
   const entry = Number(signal.entry);
