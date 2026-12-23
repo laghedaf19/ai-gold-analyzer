@@ -495,54 +495,65 @@ function analyze(){
  let sweep=null;
  for(let i=Math.max(0,M.length-16);i<M.length;i++){
   const b=M[i];
-  if(b.high>rangeHigh&&b.close<rangeHigh&&b.close>rangeLow)
-   sweep={side:"bear",i,level:rangeHigh,extreme:b.high,time:b.time||String(i)};
-  if(b.low<rangeLow&&b.close>rangeLow&&b.close<rangeHigh&&(!sweep||i>=sweep.i))
-   sweep={side:"bull",i,level:rangeLow,extreme:b.low,time:b.time||String(i)};
+  if(b.high>rangeHigh&&b.close<rangeHigh&&b.close>rangeLow)sweep={side:"bear",i,level:rangeHigh,extreme:b.high,time:b.time||String(i)};
+  if(b.low<rangeLow&&b.close>rangeLow&&b.close<rangeHigh&&(!sweep||i>=sweep.i))sweep={side:"bull",i,level:rangeLow,extreme:b.low,time:b.time||String(i)};
  }
  const bullish=sweep?.side==="bull",atr=averageTrueRange(C,14);
- let displacement=false,structureLevel=null;
- if(sweep){
+ let cisd=false,fvg=null,retest=false,structureLevel=null,cisdIndex=-1,fvgIndex=-1;
+ if(sweep&&atr>0){
   const sweepStamp=Date.parse(M[sweep.i].time||"");
-  const lastStamp=Date.parse(last.time||"");
-  if(Number.isFinite(sweepStamp)&&Number.isFinite(lastStamp)&&lastStamp>sweepStamp&&C.length>=5){
-   const prior=C.slice(-5,-1);
-   structureLevel=bullish?Math.max(...prior.map(x=>x.high)):Math.min(...prior.map(x=>x.low));
-   const body=Math.abs(last.close-last.open),bodyStrong=atr>0&&body>=atr*0.55;
-   displacement=bodyStrong&&(bullish?last.close>structureLevel&&last.close>last.open:last.close<structureLevel&&last.close<last.open);
+  const first=C.findIndex(b=>Number.isFinite(sweepStamp)&&Date.parse(b.time||"")>sweepStamp);
+  const start=Math.max(2,first<0?C.length-30:first);
+  for(let i=start;i<C.length;i++){
+   const b=C[i],body=Math.abs(b.close-b.open);
+   if(body<atr*.55||(bullish?b.close<=b.open:b.close>=b.open))continue;
+   let opposing=-1;
+   for(let k=i-1;k>=Math.max(start-1,i-8);k--)if(bullish?C[k].close<C[k].open:C[k].close>C[k].open){opposing=k;break;}
+   if(opposing<0)continue;
+   const level=C[opposing].open;
+   if(!(bullish?b.close>level:b.close<level))continue;
+   cisd=true;cisdIndex=i;structureLevel=level;
+   for(let j=i;j<Math.min(C.length,i+4);j++){
+    const a=C[j-2],z=C[j],gap=bullish?z.low>a.high:z.high<a.low;
+    if(gap){fvg=bullish?{low:a.high,high:z.low}:{low:z.high,high:a.low};fvgIndex=j;break;}
+   }
+   if(fvg)break;
+  }
+  if(fvg&&fvgIndex<C.length-1){
+   const mid=(fvg.low+fvg.high)/2;
+   const touched=last.low<=fvg.high&&last.high>=fvg.low;
+   retest=touched&&(bullish?last.close>mid&&last.close>last.open:last.close<mid&&last.close<last.open);
   }
  }
  let side="WAIT",entry=null,sl=null,tp=null;
- if(sweep&&displacement){
-  entry=last.close;
-  const buffer=Math.max(0.05,atr*0.08);
-  sl=bullish?sweep.extreme-buffer:sweep.extreme+buffer;
+ if(sweep&&cisd&&fvg&&retest){
+  entry=(fvg.low+fvg.high)/2;
+  const buffer=Math.max(.05,atr*.08);sl=bullish?sweep.extreme-buffer:sweep.extreme+buffer;
   const risk=Math.abs(entry-sl),valid=bullish?sl<entry:sl>entry;
-  if(valid&&atr>0&&risk>0&&risk<=atr*3&&Number.isFinite(risk)){
-   side=bullish?"BUY":"SELL";tp=bullish?entry+2*risk:entry-2*risk;
-  }else{entry=sl=tp=null;}
+  if(valid&&risk>0&&risk<=atr*3&&Number.isFinite(risk)){side=bullish?"BUY":"SELL";tp=bullish?entry+2*risk:entry-2*risk;}
+  else{entry=sl=tp=null;}
  }
- const score=(sweep?1:0)+(displacement?1:0);
+ const score=[!!sweep,cisd,!!fvg,retest].filter(Boolean).length;
  const grade=side==="WAIT"?"NO TRADE":(bullish?bull4:bear4)?"A+":"A";
- $("bias").textContent=bias;
- $("liq").textContent="CRT H4 · "+rangeLow.toFixed(2)+" – "+rangeHigh.toFixed(2);
+ $("bias").textContent=bias;$("liq").textContent="CRT H4 · "+rangeLow.toFixed(2)+" – "+rangeHigh.toFixed(2);
  $("setup").textContent=!sweep?"في انتظار Sweep خارج نطاق H4":bullish?"سحب Low ديال H4 والرجوع داخل الرينج":"سحب High ديال H4 والرجوع داخل الرينج";
  $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
- $("confidence").textContent=score+" / 2 شروط CRT · H4 Range + M15 Sweep + M5 Displacement";
+ $("confidence").textContent=score+" / 4 شروط: Sweep + CISD + FVG + Retest";
  $("grade").textContent=grade==="A+"?"A+ · متوافق مع اتجاه H4":grade==="A"?"A · اتجاه H4 محايد/مخالف":"NO TRADE";
  $("grade").style.color=grade==="A+"?"#35c58b":grade==="A"?"#69a9ff":"#ff6878";
- $("entry").textContent=entry!==null?entry.toFixed(2):"—";
- $("sl").textContent=sl!==null?sl.toFixed(2):"—";
- $("tp").textContent=tp!==null?tp.toFixed(2):"—";
+ $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
  $("price").textContent=last.close.toFixed(2);$("priceNote").textContent="آخر إغلاق M5 · السعر اللحظي يظهر بعد التحميل";
  const items=[
   ["شمعة CRT · H4",true,"High "+rangeHigh.toFixed(2)+" · Low "+rangeLow.toFixed(2)],
   ["Sweep · M15",!!sweep,sweep?(bullish?"سحب أسفل Low ثم إغلاق داخل الرينج":"سحب أعلى High ثم إغلاق داخل الرينج")+" · "+sweep.extreme.toFixed(2):"لم يظهر Sweep مؤكد لنطاق H4"],
-  ["Displacement + كسر البنية · M5",displacement,displacement?(bullish?"إغلاق قوي فوق آخر بنية قصيرة":"إغلاق قوي تحت آخر بنية قصيرة")+(structureLevel!==null?" · "+structureLevel.toFixed(2):""):"انتظر شمعة M5 مغلقة قوية تكسر البنية بعد Sweep"],
+  ["CISD · M5",cisd,cisd?"تغير التسليم مؤكد عند "+structureLevel.toFixed(2):"انتظر إغلاق M5 يكسر Open آخر شمعة معاكسة"],
+  ["FVG · M5",!!fvg,fvg?"المنطقة "+fvg.low.toFixed(2)+" – "+fvg.high.toFixed(2):"خاص FVG ناتج عن Displacement بعد CISD"],
+  ["Retest · M5",retest,retest?"رجوع السعر للـFVG مع إغلاق تأكيدي": "انتظر رجوع السعر للـFVG وإغلاق تأكيدي"],
   ["اتجاه H4 · سياق فقط",true,"الاتجاه العام: "+bias+" · لا يمنع إشارة CRT عكس الاتجاه"]
  ];
- $("checklist").innerHTML=items.map(([n,ok,detail],i)=>'<div class="step"><span class="name">'+n+' · '+detail+'</span><span class="status '+(i===3?"info":ok?"ok":"no")+'">'+(i===3?"CONTEXT":ok?"CONFIRMED":"WAITING")+'</span></div>').join("");
- $("cisdValue").textContent="—";$("fvgLow").textContent=rangeLow.toFixed(2);$("fvgHigh").textContent=rangeHigh.toFixed(2);
+ $("checklist").innerHTML=items.map(([n,ok,detail],i)=>'<div class="step"><span class="name">'+n+' · '+detail+'</span><span class="status '+(i===5?"info":ok?"ok":"no")+'">'+(i===5?"CONTEXT":ok?"CONFIRMED":"WAITING")+'</span></div>').join("");
+ $("cisdValue").textContent=structureLevel!==null?structureLevel.toFixed(2):"—";
+ $("fvgLow").textContent=fvg?fvg.low.toFixed(2):"—";$("fvgHigh").textContent=fvg?fvg.high.toFixed(2):"—";
  saveConfirmedSignal(side,entry,sl,tp,sweep?"CRT:"+String(sweep.time)+":"+sweep.level.toFixed(2):(last.time||last.close),last.time);
 }
 $("clearHistory").addEventListener("click",()=>{if(confirm("واش متأكد تمسح سجل الإشارات من هاد الهاتف؟")){localStorage.removeItem("goldSignalHistory");renderSignalHistory();}});
