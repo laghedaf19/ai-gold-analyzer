@@ -284,7 +284,7 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
     <div class="level"><span>STOP LOSS</span><b id="sl">—</b></div>
     <div class="level"><span>TAKE PROFIT</span><b id="tp">—</b></div>
    </div>
-   <h2 class="section" style="margin-top:18px">ICT CHECKLIST</h2>
+   <h2 class="section" style="margin-top:18px">CRT CHECKLIST</h2>
    <div class="steps" id="checklist">
     <div class="step"><span class="name">اتجاه H4</span><span class="status">WAITING</span></div>
     <div class="step"><span class="name">سيولة M15</span><span class="status">WAITING</span></div>
@@ -483,109 +483,69 @@ function detectSMT(gold,silver){
 
 function analyze(){
  if(!data.h4||!data.m15||!data.m5){alert("خاص بيانات H4 وM15 وM5 قبل التحليل.");return}
- const H=data.h4,M=data.m15,C=data.m5;
- const smt=detectSMT(M,data.silverM15);
- if(H.length<30||M.length<30||C.length<40){alert("البيانات قليلة. حمّل على الأقل 30 شمعة H4 وM15 و40 شمعة M5.");return}
- const allRows=[...H,...M,...C];
- if(allRows.some(c=>![c.open,c.high,c.low,c.close].every(Number.isFinite)||c.high<c.low||c.open>c.high||c.open<c.low||c.close>c.high||c.close<c.low)){
-  alert("كاين خلل فبعض بيانات OHLC. راجع ملفات CSV أو أعد تحميل البيانات.");return;
- }
- const p4=pivots(H,2),p15=pivots(M,2),last=C.at(-1);
+ const H=data.h4,M=data.m15,C=data.m5,last=C.at(-1);
+ if(H.length<2||M.length<8||C.length<12){alert("البيانات المغلقة غير كافية لتحليل CRT.");return}
+ const range=H.at(-1),rangeHigh=range.high,rangeLow=range.low;
  let bull4=false,bear4=false,bias="محايد";
+ const p4=pivots(H,2);
  if(p4.highs.length>=2&&p4.lows.length>=2){
   const hh=p4.highs.slice(-2),ll=p4.lows.slice(-2);
   bull4=hh[1].p>hh[0].p&&ll[1].p>ll[0].p;
   bear4=hh[1].p<hh[0].p&&ll[1].p<ll[0].p;
  }
  if(bull4)bias="صاعد";else if(bear4)bias="هابط";
- const refHigh=p15.highs.at(-1),refLow=p15.lows.at(-1);
  let sweep=null;
- const scanStart=Math.max(2,C.length-49);
- for(let i=scanStart;i<C.length;i++){
-  if(refHigh&&C[i].high>refHigh.p&&C[i].close<refHigh.p)sweep={side:"bear",i,level:refHigh.p,extreme:C[i].high};
-  if(refLow&&C[i].low<refLow.p&&C[i].close>refLow.p&&(!sweep||i>=sweep.i))sweep={side:"bull",i,level:refLow.p,extreme:C[i].low};
+ for(let i=Math.max(0,M.length-16);i<M.length;i++){
+  const b=M[i];
+  if(b.high>rangeHigh&&b.close<rangeHigh&&b.close>rangeLow)
+   sweep={side:"bear",i,level:rangeHigh,extreme:b.high,time:b.time||String(i)};
+  if(b.low<rangeLow&&b.close>rangeLow&&b.close<rangeHigh&&(!sweep||i>=sweep.i))
+   sweep={side:"bull",i,level:rangeLow,extreme:b.low,time:b.time||String(i)};
  }
- const bullish=sweep?.side==="bull",sideName=bullish?"BUY":"SELL";
- let retest=false,retestIndex=-1;
- if(sweep)for(let i=sweep.i+1;i<Math.min(C.length,sweep.i+13);i++){
-  const touched=C[i].low<=sweep.level&&C[i].high>=sweep.level;
-  const rejected=bullish?C[i].close>sweep.level:C[i].close<sweep.level;
-  if(touched&&rejected){retest=true;retestIndex=i;break;}
- }
- let cisd=false,cisdLevel=null,cisdIndex=-1;
- if(retest)for(let i=retestIndex+1;i<Math.min(C.length,retestIndex+13);i++){
-  let level=null;
-  for(let j=i-1;j>retestIndex;j--){
-   const opposing=bullish?C[j].close<C[j].open:C[j].close>C[j].open;
-   if(opposing){level=C[j].open;break;}
+ const bullish=sweep?.side==="bull",atr=averageTrueRange(C,14);
+ let displacement=false,structureLevel=null;
+ if(sweep){
+  const sweepStamp=Date.parse(M[sweep.i].time||"");
+  const lastStamp=Date.parse(last.time||"");
+  if(Number.isFinite(sweepStamp)&&Number.isFinite(lastStamp)&&lastStamp>sweepStamp&&C.length>=5){
+   const prior=C.slice(-5,-1);
+   structureLevel=bullish?Math.max(...prior.map(x=>x.high)):Math.min(...prior.map(x=>x.low));
+   const body=Math.abs(last.close-last.open),bodyStrong=atr>0&&body>=atr*0.55;
+   displacement=bodyStrong&&(bullish?last.close>structureLevel&&last.close>last.open:last.close<structureLevel&&last.close<last.open);
   }
-  if(level!==null&&(bullish?C[i].close>level:C[i].close<level)){cisd=true;cisdLevel=level;cisdIndex=i;break;}
  }
- let fvg=null,fvgRetestIndex=-1;
- if(cisd){
-  const allFvgs=[];
-  for(let i=Math.max(2,cisdIndex+2);i<C.length;i++){
-   if(bullish?C[i].low>C[i-2].high:C[i].high<C[i-2].low)
-    allFvgs.push(bullish?{side:"bull",low:C[i-2].high,high:C[i].low,index:i}:{side:"bear",low:C[i].high,high:C[i-2].low,index:i});
-  }
-  const recentFvgs=allFvgs.filter(x=>x.index>=C.length-12);
-  // Check newest-to-oldest so a newer untouched FVG cannot hide an earlier valid retest.
-  for(let k=recentFvgs.length-1;k>=0&&fvgRetestIndex<0;k--){
-   const candidate=recentFvgs[k];
-   for(let i=candidate.index+1;i<C.length&&i<=candidate.index+8;i++){
-    if(i<C.length-8)continue;
-    const overlaps=C[i].low<=candidate.high&&C[i].high>=candidate.low;
-    const midpoint=(candidate.low+candidate.high)/2;
-    const rejection=bullish?C[i].close>midpoint:C[i].close<midpoint;
-    if(overlaps&&rejection){fvg=candidate;fvgRetestIndex=i;break;}
-   }
-  }
-  if(!fvg)fvg=recentFvgs.at(-1)||allFvgs.at(-1)||null;
- }
- const fresh=!!fvg&&fvg.index>=C.length-12;
- const fvgRetest=fvgRetestIndex>=0;
- const orderBlock=cisd?findStrongOrderBlock(C,sweep?.i??0,cisdIndex,bullish):null;
- const checks=[!!(bullish?refLow:refHigh),!!sweep,retest,cisd,fresh,fvgRetest];
- const score=checks.filter(Boolean).length;
- const aligned=bullish?bull4:bear4,opposed=bullish?bear4:bull4;
- const grade=score===6?(aligned?"A+":opposed?"B":"A"):"NO TRADE";
- const gradeText=grade==="A+"?"A+ · متوافق مع اتجاه H4":grade==="A"?"A · اتجاه H4 محايد":"B · الإشارة عكس اتجاه H4";
  let side="WAIT",entry=null,sl=null,tp=null;
- if(score===6&&sweep&&fvg&&fresh&&fvgRetest){
-  side=bullish?"BUY":"SELL";entry=last.close;
-  const invalidated=bullish?C.slice(sweep.i+1).some(x=>x.low<sweep.extreme):C.slice(sweep.i+1).some(x=>x.high>sweep.extreme);
-  const structuralExtreme=bullish?Math.min(sweep.extreme,orderBlock?.low??sweep.extreme):Math.max(sweep.extreme,orderBlock?.high??sweep.extreme);
-  const buffer=Math.max(0.05,Math.abs(entry)*0.00002);
-  sl=bullish?structuralExtreme-buffer:structuralExtreme+buffer;
+ if(sweep&&displacement){
+  entry=last.close;
+  const buffer=Math.max(0.05,atr*0.08);
+  sl=bullish?sweep.extreme-buffer:sweep.extreme+buffer;
   const risk=Math.abs(entry-sl),valid=bullish?sl<entry:sl>entry;
-  const atr=averageTrueRange(C,14),maxRisk=Math.min(5,Math.max(1.5,atr*1.5));
-  if(!invalidated&&valid&&Number.isFinite(risk)&&risk>0&&risk<=maxRisk)tp=bullish?entry+2*risk:entry-2*risk;
-  else{side="WAIT";entry=sl=tp=null;}
+  if(valid&&atr>0&&risk>0&&risk<=atr*3&&Number.isFinite(risk)){
+   side=bullish?"BUY":"SELL";tp=bullish?entry+2*risk:entry-2*risk;
+  }else{entry=sl=tp=null;}
  }
+ const score=(sweep?1:0)+(displacement?1:0);
+ const grade=side==="WAIT"?"NO TRADE":(bullish?bull4:bear4)?"A+":"A";
  $("bias").textContent=bias;
- $("liq").textContent=bullish?"القاع السابق مستهدف":refHigh?"القمة السابقة مستهدفة":"لا توجد سيولة محورية واضحة";
- $("setup").textContent=!sweep?"في انتظار سحب السيولة":bullish?"سحب القاع السابق ثم رجوع":"سحب القمة السابقة ثم رجوع";
+ $("liq").textContent="CRT H4 · "+rangeLow.toFixed(2)+" – "+rangeHigh.toFixed(2);
+ $("setup").textContent=!sweep?"في انتظار Sweep خارج نطاق H4":bullish?"سحب Low ديال H4 والرجوع داخل الرينج":"سحب High ديال H4 والرجوع داخل الرينج";
  $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
- $("confidence").textContent=score+" / 6 شروط أساسية · OB وSMT اختياريان";
- $("grade").textContent=gradeText;
- $("grade").style.color=grade==="A+"?"#35c58b":grade==="A"?"#69a9ff":grade==="B"?"#f3b95f":"#ff6878";
- $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
+ $("confidence").textContent=score+" / 2 شروط CRT · H4 Range + M15 Sweep + M5 Displacement";
+ $("grade").textContent=grade==="A+"?"A+ · متوافق مع اتجاه H4":grade==="A"?"A · اتجاه H4 محايد/مخالف":"NO TRADE";
+ $("grade").style.color=grade==="A+"?"#35c58b":grade==="A"?"#69a9ff":"#ff6878";
+ $("entry").textContent=entry!==null?entry.toFixed(2):"—";
+ $("sl").textContent=sl!==null?sl.toFixed(2):"—";
+ $("tp").textContent=tp!==null?tp.toFixed(2):"—";
  $("price").textContent=last.close.toFixed(2);$("priceNote").textContent="آخر إغلاق M5 · السعر اللحظي يظهر بعد التحميل";
  const items=[
-  ["H4 · سياق الاتجاه",true,"الاتجاه: "+bias+(aligned?" · متوافق مع "+sideName:opposed?" · عكس "+sideName:" · محايد")],
-  ["سيولة M15",!!(bullish?refLow:refHigh),bullish?"القاع السابق مستهدف":"القمة السابقة مستهدفة"],
-  ["سحب السيولة M5",!!sweep,sweep?(bullish?"ذيل تحت القاع وإغلاق فوقه":"ذيل فوق القمة وإغلاق تحتها")+" · المستوى "+sweep.level.toFixed(2):"لم يظهر سحب مؤكد"],
-  ["إعادة الاختبار",retest,retest?"رجوع للمستوى مع رفضه":"مازال ما رجعش للمستوى بعد السحب"],
-  ["تأكيد CISD",cisd,cisd?(bullish?"إغلاق فوق افتتاح آخر شمعة هابطة ":"إغلاق تحت افتتاح آخر شمعة صاعدة ")+cisdLevel.toFixed(2):"ما تأكدش الإغلاق عبر افتتاح الشمعة المعاكسة"],
-  ["Order Block · اختياري",!!orderBlock,orderBlock?(bullish?"OB شرائي ":"OB بيعي ")+orderBlock.low.toFixed(2)+" – "+orderBlock.high.toFixed(2):"ما تلقاش OB قوي · لا يمنع الإشارة"],
-  ["SMT الذهب / الفضة",smt===(bullish?"SMT صاعد":"SMT هابط"),smt+" · تأكيد إضافي فقط، ماشي شرط للدخول"],
-  ["FVG بعد CISD",fresh,fvg?(bullish?"FVG صاعد":"FVG هابط")+" · "+fvg.low.toFixed(2)+" – "+fvg.high.toFixed(2)+(fresh?"":" · قديم، انتظر فجوة جديدة"):"ما ظهرتش فجوة حديثة بعد CISD"],
-  ["إعادة اختبار FVG",fvgRetest,fvgRetest?"رجوع للمنطقة مع إغلاق تأكيدي":"مازال ما رجعش للـ FVG بإغلاق تأكيدي"]
+  ["شمعة CRT · H4",true,"High "+rangeHigh.toFixed(2)+" · Low "+rangeLow.toFixed(2)],
+  ["Sweep · M15",!!sweep,sweep?(bullish?"سحب أسفل Low ثم إغلاق داخل الرينج":"سحب أعلى High ثم إغلاق داخل الرينج")+" · "+sweep.extreme.toFixed(2):"لم يظهر Sweep مؤكد لنطاق H4"],
+  ["Displacement + كسر البنية · M5",displacement,displacement?(bullish?"إغلاق قوي فوق آخر بنية قصيرة":"إغلاق قوي تحت آخر بنية قصيرة")+(structureLevel!==null?" · "+structureLevel.toFixed(2):""):"انتظر شمعة M5 مغلقة قوية تكسر البنية بعد Sweep"],
+  ["اتجاه H4 · سياق فقط",true,"الاتجاه العام: "+bias+" · لا يمنع إشارة CRT عكس الاتجاه"]
  ];
- $("checklist").innerHTML=items.map(([n,ok,detail],i)=>'<div class="step"><span class="name">'+n+' · '+detail+'</span><span class="status '+(i===0?"info":ok?"ok":"no")+'">'+(i===0?"CONTEXT":ok?"FOUND":"NOT FOUND")+'</span></div>').join("");
- $("cisdValue").textContent=cisd&&cisdLevel!==null?cisdLevel.toFixed(2):"—";
- $("fvgLow").textContent=fvg?fvg.low.toFixed(2):"—";$("fvgHigh").textContent=fvg?fvg.high.toFixed(2):"—";
- saveConfirmedSignal(side,entry,sl,tp,sweep?"sweep:"+String(C[sweep.i].time||sweep.i)+":"+sweep.level.toFixed(2):(last.time||last.close),last.time);
+ $("checklist").innerHTML=items.map(([n,ok,detail],i)=>'<div class="step"><span class="name">'+n+' · '+detail+'</span><span class="status '+(i===3?"info":ok?"ok":"no")+'">'+(i===3?"CONTEXT":ok?"CONFIRMED":"WAITING")+'</span></div>').join("");
+ $("cisdValue").textContent="—";$("fvgLow").textContent=rangeLow.toFixed(2);$("fvgHigh").textContent=rangeHigh.toFixed(2);
+ saveConfirmedSignal(side,entry,sl,tp,sweep?"CRT:"+String(sweep.time)+":"+sweep.level.toFixed(2):(last.time||last.close),last.time);
 }
 $("clearHistory").addEventListener("click",()=>{if(confirm("واش متأكد تمسح سجل الإشارات من هاد الهاتف؟")){localStorage.removeItem("goldSignalHistory");renderSignalHistory();}});
 updateSessionClocks();setInterval(updateSessionClocks,30000);renderSignalHistory();
