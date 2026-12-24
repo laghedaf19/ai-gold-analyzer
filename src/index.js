@@ -61,78 +61,157 @@ function detectSmt(gold, silver) {
   return "none";
 }
 
-function analyze(H, M, C) {
-  if (H.length < 2 || M.length < 8 || C.length < 12)
-    return { side:"WAIT", score:0, grade:"NO TRADE", bias:"neutral" };
-  const rangeCandle=H.at(-1), rangeHigh=rangeCandle.high, rangeLow=rangeCandle.low;
-  if (!(rangeHigh>rangeLow)) return {side:"WAIT",score:0,grade:"NO TRADE",bias:"neutral"};
-  const p4=pivots(H,2); let bull4=false,bear4=false,bias="neutral";
-  if(p4.highs.length>=2&&p4.lows.length>=2){
-    const hs=p4.highs.slice(-2),ls=p4.lows.slice(-2);
-    bull4=hs[1].p>hs[0].p&&ls[1].p>ls[0].p;
-    bear4=hs[1].p<hs[0].p&&ls[1].p<ls[0].p;
+function analyze(H, H1, M15, M5) {
+  const wait = (extra = {}) => ({ side:"WAIT", entry:null, sl:null, tp:null, score:0, grade:"NO TRADE", bias:"neutral", ...extra });
+  if (H.length < 30 || H1.length < 8 || M15.length < 20 || M5.length < 30) return wait();
+
+  // H4: use the latest fully closed H4 candle as the CRT dealing range.
+  const rangeCandle = H.at(-1);
+  const rangeHigh = rangeCandle.high, rangeLow = rangeCandle.low;
+  if (!(rangeHigh > rangeLow)) return wait();
+
+  const rangeCloseTime = Date.parse(rangeCandle.time || "") + 4 * 60 * 60 * 1000;
+  if (!Number.isFinite(rangeCloseTime)) return wait();
+
+  // H4 structural context is informational; the CRT sweep/reversal is the trigger.
+  const p4 = pivots(H, 2);
+  let bias = "neutral";
+  if (p4.highs.length >= 2 && p4.lows.length >= 2) {
+    const hs = p4.highs.slice(-2), ls = p4.lows.slice(-2);
+    if (hs[1].p > hs[0].p && ls[1].p > ls[0].p) bias = "bullish";
+    else if (hs[1].p < hs[0].p && ls[1].p < ls[0].p) bias = "bearish";
   }
-  if(bull4)bias="bullish";else if(bear4)bias="bearish";
-  let sweep=null;
-  for(let i=Math.max(0,M.length-16);i<M.length;i++){
-    const b=M[i];
-    if(b.high>rangeHigh&&b.close<rangeHigh&&b.close>rangeLow)
-      sweep={side:"bear",i,level:rangeHigh,extreme:b.high,time:b.time||String(i)};
-    if(b.low<rangeLow&&b.close>rangeLow&&b.close<rangeHigh&&(!sweep||i>=sweep.i))
-      sweep={side:"bull",i,level:rangeLow,extreme:b.low,time:b.time||String(i)};
+
+  // H1: require a real wick sweep of the H4 range and a close back inside it.
+  let sweep = null;
+  for (let i = 0; i < H1.length; i++) {
+    const b = H1[i], t = Date.parse(b.time || "");
+    if (!Number.isFinite(t) || t < rangeCloseTime) continue;
+    if (b.high > rangeHigh && b.close < rangeHigh && b.close > rangeLow)
+      sweep = { side:"bear", i, level:rangeHigh, extreme:b.high, time:b.time };
+    if (b.low < rangeLow && b.close > rangeLow && b.close < rangeHigh &&
+        (!sweep || i >= sweep.i))
+      sweep = { side:"bull", i, level:rangeLow, extreme:b.low, time:b.time };
   }
-  const bullish=sweep?.side==="bull",atr=averageTrueRange(C,14);
-  let cisd=false,fvg=null,retest=false,structureLevel=null,cisdIndex=-1,fvgIndex=-1;
-  if(sweep&&atr>0){
-    const sweepTime=Date.parse(M[sweep.i].time||"");
-    const first=C.findIndex(b=>Number.isFinite(sweepTime)&&Date.parse(b.time||"")>sweepTime);
-    const start=Math.max(2,first<0?C.length-30:first);
-    for(let i=start;i<C.length;i++){
-      const b=C[i],body=Math.abs(b.close-b.open);
-      if(body<atr*0.55||(bullish?b.close<=b.open:b.close>=b.open))continue;
-      let opposing=-1;
-      for(let k=i-1;k>=Math.max(start-1,i-8);k--){
-        if(bullish?C[k].close<C[k].open:C[k].close>C[k].open){opposing=k;break;}
+  if (!sweep) return wait({ bias, rangeHigh, rangeLow, rangeTime:rangeCandle.time || "" });
+
+  const bullish = sweep.side === "bull";
+  const sweepTime = Date.parse(sweep.time || "");
+  if (!Number.isFinite(sweepTime)) return wait({ bias, rangeHigh, rangeLow });
+
+  // M15: after the H1 sweep, require a displacement close through the last opposing swing.
+  const atr15 = averageTrueRange(M15, 14);
+  if (!(atr15 > 0)) return wait({ bias, rangeHigh, rangeLow, sweepTime:sweep.time });
+  const p15 = pivots(M15, 2);
+  let mssIndex = -1, mssLevel = null;
+  for (let i = 2; i < M15.length; i++) {
+    const b = M15[i], t = Date.parse(b.time || "");
+    if (!Number.isFinite(t) || t <= sweepTime) continue;
+    const body = Math.abs(b.close - b.open);
+    if (body < atr15 * 0.5) continue;
+    if (bullish) {
+      const prior = p15.highs.filter(p => p.i < i).at(-1);
+      if (prior && b.close > prior.p && b.close > b.open) {
+        mssIndex = i; mssLevel = prior.p; break;
       }
-      if(opposing<0)continue;
-      const cisdLevel=C[opposing].open;
-      const cisdPassed=bullish?b.close>cisdLevel:b.close<cisdLevel;
-      if(!cisdPassed)continue;
-      cisd=true;cisdIndex=i;structureLevel=cisdLevel;
-      for(let j=i;j<Math.min(C.length,i+4);j++){
-        const a=C[j-2],z=C[j];
-        const gap=bullish?z.low>a.high:z.high<a.low;
-        if(gap){
-          fvg=bullish?{low:a.high,high:z.low}:{low:z.high,high:a.low};
-          fvgIndex=j;break;
-        }
+    } else {
+      const prior = p15.lows.filter(p => p.i < i).at(-1);
+      if (prior && b.close < prior.p && b.close < b.open) {
+        mssIndex = i; mssLevel = prior.p; break;
       }
-      if(fvg)break;
-    }
-    if(fvg&&fvgIndex<C.length-1){
-      const last=C.at(-1),mid=(fvg.low+fvg.high)/2;
-      const touched=last.low<=fvg.high&&last.high>=fvg.low;
-      retest=touched&&(bullish?last.close>mid&&last.close>last.open:last.close<mid&&last.close<last.open);
     }
   }
-  const last=C.at(-1);let side="WAIT",entry=null,sl=null,tp=null;
-  if(sweep&&cisd&&fvg&&retest){
-    entry=(fvg.low+fvg.high)/2;
-    const buffer=Math.max(0.05,atr*0.08);
-    sl=bullish?sweep.extreme-buffer:sweep.extreme+buffer;
-    const risk=Math.abs(entry-sl),valid=bullish?sl<entry:sl>entry;
-    if(valid&&risk>0&&risk<=atr*3&&Number.isFinite(risk)){
-      side=bullish?"BUY":"SELL";tp=bullish?entry+2*risk:entry-2*risk;
-    }else{entry=sl=tp=null;}
+  if (mssIndex < 0) return wait({
+    bias, rangeHigh, rangeLow, rangeTime:rangeCandle.time || "",
+    sweepTime:sweep.time, sweepLevel:sweep.level, sweepSide:sweep.side,
+    sweepExtreme:sweep.extreme, mss:false
+  });
+
+  // M5: CISD must occur after the M15 MSS and close beyond the last opposing candle's open.
+  const mssTime = Date.parse(M15[mssIndex].time || "");
+  const atr5 = averageTrueRange(M5, 14);
+  if (!(atr5 > 0) || !Number.isFinite(mssTime)) return wait({ bias, mss:true });
+  let cisdIndex = -1, structureLevel = null;
+  for (let i = 2; i < M5.length; i++) {
+    const b = M5[i], t = Date.parse(b.time || "");
+    if (!Number.isFinite(t) || t <= mssTime) continue;
+    const body = Math.abs(b.close - b.open);
+    if (body < atr5 * 0.55 || (bullish ? b.close <= b.open : b.close >= b.open)) continue;
+    let opposing = -1;
+    for (let k = i - 1; k >= Math.max(0, i - 8); k--) {
+      if (bullish ? M5[k].close < M5[k].open : M5[k].close > M5[k].open) {
+        opposing = k; break;
+      }
+    }
+    if (opposing < 0) continue;
+    const level = M5[opposing].open;
+    if (bullish ? b.close > level : b.close < level) {
+      cisdIndex = i; structureLevel = level; break;
+    }
   }
-  const score=[!!sweep,cisd,!!fvg,retest].filter(Boolean).length;
-  const grade=side==="WAIT"?"NO TRADE":(bullish?bull4:bear4)?"A+":"A";
-  return {side,entry,sl,tp,score,grade,bias,candleTime:last.time||"",sweepTime:sweep?.time||"",
-    sweepLevel:sweep?.level??null,sweepSide:sweep?.side||"",sweepExtreme:sweep?.extreme??null,
-    rangeHigh,rangeLow,rangeTime:rangeCandle.time||"",structureLevel,
-    cisdTime:cisdIndex>=0?C[cisdIndex].time||"": "",fvgLow:fvg?.low??null,fvgHigh:fvg?.high??null,
-    fvgTime:fvgIndex>=0?C[fvgIndex].time||"": "",stopDistance:entry!==null&&sl!==null?Math.abs(entry-sl):null};
+  if (cisdIndex < 0) return wait({
+    bias, rangeHigh, rangeLow, rangeTime:rangeCandle.time || "",
+    sweepTime:sweep.time, sweepLevel:sweep.level, sweepSide:sweep.side,
+    sweepExtreme:sweep.extreme, mss:true, mssTime:M15[mssIndex].time || "",
+    mssLevel, cisd:false
+  });
+
+  // FVG: classic three-candle imbalance created by displacement after CISD.
+  let fvg = null, fvgIndex = -1;
+  const firstCandidate = Math.max(0, cisdIndex - 1);
+  for (let k = firstCandidate; k + 2 < M5.length; k++) {
+    const middle = M5[k + 1];
+    const middleBody = Math.abs(middle.close - middle.open);
+    if (middleBody < atr5 * 0.45) continue;
+    const a = M5[k], z = M5[k + 2];
+    if (bullish && z.low > a.high && middle.close > middle.open) {
+      fvg = { low:a.high, high:z.low }; fvgIndex = k + 2; break;
+    }
+    if (!bullish && z.high < a.low && middle.close < middle.open) {
+      fvg = { low:z.high, high:a.low }; fvgIndex = k + 2; break;
+    }
+  }
+  if (!fvg || fvgIndex >= M5.length - 1) return wait({
+    bias, rangeHigh, rangeLow, rangeTime:rangeCandle.time || "",
+    sweepTime:sweep.time, sweepLevel:sweep.level, sweepSide:sweep.side,
+    sweepExtreme:sweep.extreme, mss:true, mssTime:M15[mssIndex].time || "",
+    mssLevel, cisd:true, cisdTime:M5[cisdIndex].time || "", fvg:false
+  });
+
+  // Entry is allowed only when the latest closed M5 candle retests and rejects the FVG.
+  const last = M5.at(-1), midpoint = (fvg.low + fvg.high) / 2;
+  const touched = last.low <= fvg.high && last.high >= fvg.low;
+  const retest = touched && (bullish
+    ? last.close > midpoint && last.close > last.open
+    : last.close < midpoint && last.close < last.open);
+
+  let side = "WAIT", entry = null, sl = null, tp = null;
+  if (retest) {
+    entry = midpoint;
+    const buffer = Math.max(0.05, atr5 * 0.08);
+    sl = bullish ? sweep.extreme - buffer : sweep.extreme + buffer;
+    const risk = Math.abs(entry - sl);
+    const valid = bullish ? sl < entry : sl > entry;
+    if (valid && risk > 0 && risk <= atr5 * 3.5 && Number.isFinite(risk)) {
+      side = bullish ? "BUY" : "SELL";
+      tp = bullish ? entry + risk * 2 : entry - risk * 2;
+    } else { entry = sl = tp = null; }
+  }
+
+  const score = [!!sweep, true, cisdIndex >= 0, !!fvg, retest].filter(Boolean).length;
+  const grade = side === "WAIT" ? "NO TRADE" : "A+";
+  return {
+    side, entry, sl, tp, score, grade, bias,
+    candleTime:last.time || "", sweepTime:sweep.time || "",
+    sweepLevel:sweep.level, sweepSide:sweep.side, sweepExtreme:sweep.extreme,
+    rangeHigh, rangeLow, rangeTime:rangeCandle.time || "",
+    mss:true, mssTime:M15[mssIndex].time || "", mssLevel,
+    cisd:true, cisdTime:M5[cisdIndex].time || "", structureLevel,
+    fvgLow:fvg.low, fvgHigh:fvg.high, fvgTime:M5[fvgIndex].time || "",
+    retest, stopDistance:entry !== null && sl !== null ? Math.abs(entry - sl) : null
+  };
 }
+
 async function getBars(interval, limit, symbol = "XAUUSD") {
   const response = await fetch(`https://biquote.io/api/${symbol}/ohlc?interval=${interval}&limit=${limit}`, {
     headers: { "cache-control": "no-cache" }
@@ -291,18 +370,18 @@ async function monitorPriceAlerts(env) {
 async function monitor(env) {
   if (!env.STATE || !env.TOKENS) throw new Error("STATE and TOKENS KV bindings must be configured");
   try { await monitorPriceAlerts(env); } catch (error) { console.error("Price alert monitor failed:", error); }
-  const [H, M, C, silverM15] = await Promise.all([
-    getBars("4h", 180), getBars("15m", 192), getBars("5m", 288),
-    getBars("15m", 192, "XAGUSD").catch(() => null)
+  const [H, H1, M15, M5] = await Promise.all([
+    getBars("4h", 180), getBars("1h", 240),
+    getBars("15m", 192), getBars("5m", 288)
   ]);
-  const signal = analyze(H, M, C, silverM15);
+  const signal = analyze(H, H1, M15, M5);
   const previous = await env.STATE.get("last-signal-key");
   // Keep the last confirmed setup key even when the current scan temporarily returns WAIT.
   // A new liquidity sweep has a different sweepTime and can trigger a fresh notification.
   // Notify only for a fully confirmed setup based on closed M5 candles.
   if (!["BUY", "SELL"].includes(signal.side) ||
       !["A+", "A", "B"].includes(signal.grade) ||
-      signal.score !== 4 ||
+      signal.score !== 5 ||
       !signal.sweepTime ||
       !Number.isFinite(Number(signal.sweepLevel))) return;
   const entry = Number(signal.entry);
