@@ -299,7 +299,7 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
     <div class="level"><span>CRT Low · H4</span><b id="fvgLow">—</b></div>
     <div class="level"><span>CRT High · H4</span><b id="fvgHigh">—</b></div>
    </div>
-   <p class="hint">الدخول كيتأكد غير من بعد H1 Sweep خارج نطاق H4 والرجوع داخلو، ثم M15 MSS، وبعدها M5 CISD وFVG وRetest.</p>
+   <p class="hint">الدخول كيتأكد غير من بعد H1 Sweep خارج نطاق H4 والرجوع داخلو، ثم M5 MSS، وبعدها M5 CISD وFVG وRetest.</p>
   </aside>
  </div>
 
@@ -505,18 +505,18 @@ function analyze(){
   if(x.low<rangeLow&&x.close>rangeLow&&x.close<rangeHigh&&(!sweep||i>=sweep.i))
    sweep={side:"bull",i,level:rangeLow,extreme:x.low,time:x.time||String(i)};
  }
- const bullish=sweep?.side==="bull",atr15=averageTrueRange(M,14);
+ const bullish=sweep?.side==="bull",atr=averageTrueRange(C,14);
  let mssIndex=-1,mssLevel=null;
- if(sweep&&atr15>0){
-  const sweepStamp=Date.parse(sweep.time||""),p15=pivots(M,2);
-  for(let i=2;i<M.length;i++){
-   const x=M[i],t=Date.parse(x.time||"");
-   if(!Number.isFinite(t)||t<=sweepStamp||Math.abs(x.close-x.open)<atr15*.5)continue;
+ if(sweep&&atr>0){
+  const sweepStamp=Date.parse(sweep.time||""),p5=pivots(C,2);
+  for(let i=2;i<C.length;i++){
+   const x=C[i],t=Date.parse(x.time||"");
+   if(!Number.isFinite(t)||t<=sweepStamp||Math.abs(x.close-x.open)<atr*.5)continue;
    if(bullish){
-    const prior=p15.highs.filter(p=>p.i<=i-2).at(-1);
+    const prior=p5.highs.filter(p=>p.i<=i-2).at(-1);
     if(prior&&x.close>prior.p&&x.close>x.open){mssIndex=i;mssLevel=prior.p;break}
    }else{
-    const prior=p15.lows.filter(p=>p.i<=i-2).at(-1);
+    const prior=p5.lows.filter(p=>p.i<=i-2).at(-1);
     if(prior&&x.close<prior.p&&x.close<x.open){mssIndex=i;mssLevel=prior.p;break}
    }
   }
@@ -524,10 +524,10 @@ function analyze(){
  const atr=averageTrueRange(C,14);
  let cisd=false,fvg=null,retest=false,structureLevel=null,cisdIndex=-1,fvgIndex=-1;
  if(sweep&&mssIndex>=0&&atr>0){
-  const mssStamp=Date.parse(M[mssIndex].time||"");
+  const mssStamp=Date.parse(C[mssIndex].time||"");
   for(let i=2;i<C.length;i++){
    const x=C[i],t=Date.parse(x.time||""),body=Math.abs(x.close-x.open);
-   if(!Number.isFinite(t)||t<=mssStamp||body<atr*.55||(bullish?x.close<=x.open:x.close>=x.open))continue;
+   if(!Number.isFinite(t)||t<=mssStamp||i<=mssIndex||body<atr*.55||(bullish?x.close<=x.open:x.close>=x.open))continue;
    let opposing=-1;
    for(let k=i-1;k>=Math.max(0,i-8);k--)if(bullish?C[k].close<C[k].open:C[k].close>C[k].open){opposing=k;break}
    if(opposing<0)continue;
@@ -561,7 +561,7 @@ function analyze(){
  const grade=side==="WAIT"?"NO TRADE":"A+";
  $("bias").textContent=bias;
  $("liq").textContent=sweep?(sweep.side==="bull"?"H1 سحب Low H4":"H1 سحب High H4"):"انتظار H1 Sweep";
- $("setup").textContent=mssIndex<0?"انتظار M15 MSS":!cisd?"انتظار M5 CISD":!fvg?"انتظار M5 FVG":!retest?"انتظار FVG Retest":"CRT مكتمل · دخول مؤكد";
+ $("setup").textContent=mssIndex<0?"انتظار M5 MSS":!cisd?"انتظار M5 CISD":!fvg?"انتظار M5 FVG":!retest?"انتظار FVG Retest":"CRT مكتمل · دخول مؤكد";
  $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
  $("confidence").textContent=score+" / 5 شروط: H1 Sweep + M15 MSS + M5 CISD + FVG + Retest";
  $("grade").textContent=grade==="A+"?"A+ · CRT مكتمل":"NO TRADE";
@@ -571,7 +571,7 @@ function analyze(){
  const items=[
   ["شمعة CRT · H4",true,"High "+rangeHigh.toFixed(2)+" · Low "+rangeLow.toFixed(2)],
   ["Liquidity Sweep · H1",!!sweep,sweep?(bullish?"سحب Low وإغلاق H1 داخل الرينج":"سحب High وإغلاق H1 داخل الرينج")+" · "+sweep.extreme.toFixed(2):"لا يوجد Sweep مؤكد بعد إغلاق شمعة H4 المرجعية"],
-  ["MSS + Displacement · M15",mssIndex>=0,mssIndex>=0?"كسر Swing بإغلاق قوي · "+mssLevel.toFixed(2):"انتظر إغلاق M15 يتجاوز آخر Swing مؤكد"],
+  ["MSS + Displacement · M5",mssIndex>=0,mssIndex>=0?"كسر Swing بإغلاق قوي · "+mssLevel.toFixed(2):"انتظر إغلاق M15 يتجاوز آخر Swing مؤكد"],
   ["CISD · M5",cisd,cisd?"تغير التسليم مؤكد عند "+structureLevel.toFixed(2):"انتظر إغلاق M5 يتجاوز Open آخر شمعة معاكسة"],
   ["FVG · M5",!!fvg,fvg?"المنطقة "+fvg.low.toFixed(2)+" – "+fvg.high.toFixed(2):"خاص FVG ناتج عن Displacement بعد CISD"],
   ["Retest + Entry · M5",retest,retest?"رجوع السعر للـFVG مع إغلاق تأكيدي": "انتظر Retest وإغلاق تأكيدي"],
