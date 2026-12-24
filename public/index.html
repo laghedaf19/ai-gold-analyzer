@@ -525,9 +525,9 @@ function analyze(){
  let cisd=false,fvg=null,retest=false,structureLevel=null,cisdIndex=-1,fvgIndex=-1;
  if(sweep&&mssIndex>=0&&atr>0){
   const mssStamp=Date.parse(C[mssIndex].time||"");
-  for(let i=2;i<C.length;i++){
+  for(let i=mssIndex;i<C.length;i++){
    const x=C[i],t=Date.parse(x.time||""),body=Math.abs(x.close-x.open);
-   if(!Number.isFinite(t)||t<=mssStamp||i<=mssIndex||body<atr*.55||(bullish?x.close<=x.open:x.close>=x.open))continue;
+   if(!Number.isFinite(t)||t<mssStamp||body<atr*.55||(bullish?x.close<=x.open:x.close>=x.open))continue;
    let opposing=-1;
    for(let k=i-1;k>=Math.max(0,i-8);k--)if(bullish?C[k].close<C[k].open:C[k].close>C[k].open){opposing=k;break}
    if(opposing<0)continue;
