@@ -110,12 +110,12 @@ function analyze(H, H1, M15, M5) {
     const body = Math.abs(b.close - b.open);
     if (body < atr15 * 0.5) continue;
     if (bullish) {
-      const prior = p15.highs.filter(p => p.i < i).at(-1);
+      const prior = p15.highs.filter(p => p.i <= i - 2).at(-1);
       if (prior && b.close > prior.p && b.close > b.open) {
         mssIndex = i; mssLevel = prior.p; break;
       }
     } else {
-      const prior = p15.lows.filter(p => p.i < i).at(-1);
+      const prior = p15.lows.filter(p => p.i <= i - 2).at(-1);
       if (prior && b.close < prior.p && b.close < b.open) {
         mssIndex = i; mssLevel = prior.p; break;
       }
