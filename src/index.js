@@ -101,15 +101,15 @@ function analyze(H, H1, M15, M5) {
 
   // CRT execution order: H1 sweep -> distinct M5 MSS -> distinct later M5 CISD -> M5 FVG retest.
   // M5: after the H1 sweep, require a displacement close through the last confirmed opposing swing.
-  const atr5 = averageTrueRange(M5, 14);
-  if (!(atr5 > 0)) return wait({ bias, rangeHigh, rangeLow, sweepTime:sweep.time });
+  const atrMss = averageTrueRange(M5, 14);
+  if (!(atrMss > 0)) return wait({ bias, rangeHigh, rangeLow, sweepTime:sweep.time });
   const p5 = pivots(M5, 2);
   let mssIndex = -1, mssLevel = null;
   for (let i = 2; i < M5.length; i++) {
     const b = M5[i], t = Date.parse(b.time || "");
     if (!Number.isFinite(t) || t <= sweepTime) continue;
     const body = Math.abs(b.close - b.open);
-    if (body < atr5 * 0.5) continue;
+    if (body < atrMss * 0.5) continue;
     if (bullish) {
       const prior = p5.highs.filter(p => p.i <= i - 2).at(-1);
       if (prior && b.close > prior.p && b.close > b.open) {
