@@ -128,14 +128,14 @@ function analyze(H, H1, M15, M5) {
     sweepExtreme:sweep.extreme, mss:false
   });
 
-  // M5: CISD must be a separate later candle after the M5 MSS.
+  // M5: CISD may confirm on the same closed candle as MSS, or on a later closed candle.
   const mssTime = Date.parse(M5[mssIndex].time || "");
   const atr5 = averageTrueRange(M5, 14);
   if (!(atr5 > 0) || !Number.isFinite(mssTime)) return wait({ bias, mss:true });
   let cisdIndex = -1, structureLevel = null;
-  for (let i = 2; i < M5.length; i++) {
+  for (let i = mssIndex; i < M5.length; i++) {
     const b = M5[i], t = Date.parse(b.time || "");
-    if (!Number.isFinite(t) || t <= mssTime || i <= mssIndex) continue;
+    if (!Number.isFinite(t) || t < mssTime) continue;
     const body = Math.abs(b.close - b.open);
     if (body < atr5 * 0.55 || (bullish ? b.close <= b.open : b.close >= b.open)) continue;
     let opposing = -1;
