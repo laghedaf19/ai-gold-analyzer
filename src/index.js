@@ -99,6 +99,7 @@ function analyze(H, H1, M15, M5) {
   const sweepTime = Date.parse(sweep.time || "");
   if (!Number.isFinite(sweepTime)) return wait({ bias, rangeHigh, rangeLow });
 
+  // CRT execution order: H1 sweep -> distinct M5 MSS -> distinct later M5 CISD -> M5 FVG retest.
   // M5: after the H1 sweep, require a displacement close through the last confirmed opposing swing.
   const atr5 = averageTrueRange(M5, 14);
   if (!(atr5 > 0)) return wait({ bias, rangeHigh, rangeLow, sweepTime:sweep.time });
