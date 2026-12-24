@@ -99,23 +99,23 @@ function analyze(H, H1, M15, M5) {
   const sweepTime = Date.parse(sweep.time || "");
   if (!Number.isFinite(sweepTime)) return wait({ bias, rangeHigh, rangeLow });
 
-  // M15: after the H1 sweep, require a displacement close through the last opposing swing.
-  const atr15 = averageTrueRange(M15, 14);
-  if (!(atr15 > 0)) return wait({ bias, rangeHigh, rangeLow, sweepTime:sweep.time });
-  const p15 = pivots(M15, 2);
+  // M5: after the H1 sweep, require a displacement close through the last confirmed opposing swing.
+  const atr5 = averageTrueRange(M5, 14);
+  if (!(atr5 > 0)) return wait({ bias, rangeHigh, rangeLow, sweepTime:sweep.time });
+  const p5 = pivots(M5, 2);
   let mssIndex = -1, mssLevel = null;
-  for (let i = 2; i < M15.length; i++) {
-    const b = M15[i], t = Date.parse(b.time || "");
+  for (let i = 2; i < M5.length; i++) {
+    const b = M5[i], t = Date.parse(b.time || "");
     if (!Number.isFinite(t) || t <= sweepTime) continue;
     const body = Math.abs(b.close - b.open);
-    if (body < atr15 * 0.5) continue;
+    if (body < atr5 * 0.5) continue;
     if (bullish) {
-      const prior = p15.highs.filter(p => p.i <= i - 2).at(-1);
+      const prior = p5.highs.filter(p => p.i <= i - 2).at(-1);
       if (prior && b.close > prior.p && b.close > b.open) {
         mssIndex = i; mssLevel = prior.p; break;
       }
     } else {
-      const prior = p15.lows.filter(p => p.i <= i - 2).at(-1);
+      const prior = p5.lows.filter(p => p.i <= i - 2).at(-1);
       if (prior && b.close < prior.p && b.close < b.open) {
         mssIndex = i; mssLevel = prior.p; break;
       }
@@ -127,14 +127,14 @@ function analyze(H, H1, M15, M5) {
     sweepExtreme:sweep.extreme, mss:false
   });
 
-  // M5: CISD must occur after the M15 MSS and close beyond the last opposing candle's open.
-  const mssTime = Date.parse(M15[mssIndex].time || "");
+  // M5: CISD must be a separate later candle after the M5 MSS.
+  const mssTime = Date.parse(M5[mssIndex].time || "");
   const atr5 = averageTrueRange(M5, 14);
   if (!(atr5 > 0) || !Number.isFinite(mssTime)) return wait({ bias, mss:true });
   let cisdIndex = -1, structureLevel = null;
   for (let i = 2; i < M5.length; i++) {
     const b = M5[i], t = Date.parse(b.time || "");
-    if (!Number.isFinite(t) || t <= mssTime) continue;
+    if (!Number.isFinite(t) || t <= mssTime || i <= mssIndex) continue;
     const body = Math.abs(b.close - b.open);
     if (body < atr5 * 0.55 || (bullish ? b.close <= b.open : b.close >= b.open)) continue;
     let opposing = -1;
@@ -152,7 +152,7 @@ function analyze(H, H1, M15, M5) {
   if (cisdIndex < 0) return wait({
     bias, rangeHigh, rangeLow, rangeTime:rangeCandle.time || "",
     sweepTime:sweep.time, sweepLevel:sweep.level, sweepSide:sweep.side,
-    sweepExtreme:sweep.extreme, mss:true, mssTime:M15[mssIndex].time || "",
+    sweepExtreme:sweep.extreme, mss:true, mssTime:M5[mssIndex].time || "",
     mssLevel, cisd:false
   });
 
