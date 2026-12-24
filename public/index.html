@@ -271,7 +271,7 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
    </div>
    <div class="metrics">
     <div class="metric"><small>H4 BIAS</small><strong id="bias">غير محدد</strong></div>
-    <div class="metric"><small>M15 LIQUIDITY</small><strong id="liq">غير محددة</strong></div>
+    <div class="metric"><small>H1 LIQUIDITY SWEEP</small><strong id="liq">غير محددة</strong></div>
     <div class="metric"><small>M5 SETUP</small><strong id="setup">في الانتظار</strong></div>
    </div>
   </section>
@@ -287,8 +287,10 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
    <h2 class="section" style="margin-top:18px">CRT CHECKLIST</h2>
    <div class="steps" id="checklist">
     <div class="step"><span class="name">شمعة CRT · H4</span><span class="status">WAITING</span></div>
-    <div class="step"><span class="name">Sweep · M15</span><span class="status">WAITING</span></div>
-    <div class="step"><span class="name">Displacement + كسر البنية · M5</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">Liquidity Sweep · H1</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">MSS + Displacement · M15</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">CISD · M5</span><span class="status">WAITING</span></div>
+    <div class="step"><span class="name">FVG + Retest · M5</span><span class="status">WAITING</span></div>
     <div class="step"><span class="name">اتجاه H4 · سياق فقط</span><span class="status">CONTEXT</span></div>
    </div>
    <h2 class="section" style="margin-top:16px">نطاق شمعة CRT بالأرقام</h2>
@@ -297,7 +299,7 @@ body{padding-bottom:86px;background:radial-gradient(ellipse at 50% -15%,#49351b5
     <div class="level"><span>CRT Low · H4</span><b id="fvgLow">—</b></div>
     <div class="level"><span>CRT High · H4</span><b id="fvgHigh">—</b></div>
    </div>
-   <p class="hint">الدخول كيتأكد غير من بعد Sweep خارج High أو Low ديال شمعة H4، إغلاق M15 راجع داخل الرينج، ثم شمعة M5 قوية كتكسّر البنية.</p>
+   <p class="hint">الدخول كيتأكد غير من بعد H1 Sweep خارج نطاق H4 والرجوع داخلو، ثم M15 MSS، وبعدها M5 CISD وFVG وRetest.</p>
   </aside>
  </div>
 
@@ -480,10 +482,12 @@ function detectSMT(gold,silver){
 }
 
 function analyze(){
- if(!data.h4||!data.m15||!data.m5){alert("خاص بيانات H4 وM15 وM5 قبل التحليل.");return}
- const H=data.h4,M=data.m15,C=data.m5,last=C.at(-1);
- if(H.length<2||M.length<8||C.length<12){alert("البيانات المغلقة غير كافية لتحليل CRT.");return}
+ if(!data.h4||!data.h1||!data.m15||!data.m5){alert("خاص بيانات H4 وH1 وM15 وM5 قبل التحليل.");return}
+ const H=data.h4,H1=data.h1,M=data.m15,C=data.m5,last=C.at(-1);
+ if(H.length<30||H1.length<8||M.length<20||C.length<30){alert("البيانات المغلقة غير كافية لتحليل CRT.");return}
  const range=H.at(-1),rangeHigh=range.high,rangeLow=range.low;
+ const rangeCloseTime=Date.parse(range.time||"")+4*60*60*1000;
+ if(!(rangeHigh>rangeLow)||!Number.isFinite(rangeCloseTime)){alert("تعذر تحديد نطاق H4 المرجعي.");return}
  let bull4=false,bear4=false,bias="محايد";
  const p4=pivots(H,2);
  if(p4.highs.length>=2&&p4.lows.length>=2){
@@ -493,65 +497,87 @@ function analyze(){
  }
  if(bull4)bias="صاعد";else if(bear4)bias="هابط";
  let sweep=null;
- for(let i=Math.max(0,M.length-16);i<M.length;i++){
-  const b=M[i];
-  if(b.high>rangeHigh&&b.close<rangeHigh&&b.close>rangeLow)sweep={side:"bear",i,level:rangeHigh,extreme:b.high,time:b.time||String(i)};
-  if(b.low<rangeLow&&b.close>rangeLow&&b.close<rangeHigh&&(!sweep||i>=sweep.i))sweep={side:"bull",i,level:rangeLow,extreme:b.low,time:b.time||String(i)};
+ for(let i=0;i<H1.length;i++){
+  const x=H1[i],t=Date.parse(x.time||"");
+  if(!Number.isFinite(t)||t<rangeCloseTime)continue;
+  if(x.high>rangeHigh&&x.close<rangeHigh&&x.close>rangeLow)
+   sweep={side:"bear",i,level:rangeHigh,extreme:x.high,time:x.time||String(i)};
+  if(x.low<rangeLow&&x.close>rangeLow&&x.close<rangeHigh&&(!sweep||i>=sweep.i))
+   sweep={side:"bull",i,level:rangeLow,extreme:x.low,time:x.time||String(i)};
  }
- const bullish=sweep?.side==="bull",atr=averageTrueRange(C,14);
+ const bullish=sweep?.side==="bull",atr15=averageTrueRange(M,14);
+ let mssIndex=-1,mssLevel=null;
+ if(sweep&&atr15>0){
+  const sweepStamp=Date.parse(sweep.time||""),p15=pivots(M,2);
+  for(let i=2;i<M.length;i++){
+   const x=M[i],t=Date.parse(x.time||"");
+   if(!Number.isFinite(t)||t<=sweepStamp||Math.abs(x.close-x.open)<atr15*.5)continue;
+   if(bullish){
+    const prior=p15.highs.filter(p=>p.i<=i-2).at(-1);
+    if(prior&&x.close>prior.p&&x.close>x.open){mssIndex=i;mssLevel=prior.p;break}
+   }else{
+    const prior=p15.lows.filter(p=>p.i<=i-2).at(-1);
+    if(prior&&x.close<prior.p&&x.close<x.open){mssIndex=i;mssLevel=prior.p;break}
+   }
+  }
+ }
+ const atr=averageTrueRange(C,14);
  let cisd=false,fvg=null,retest=false,structureLevel=null,cisdIndex=-1,fvgIndex=-1;
- if(sweep&&atr>0){
-  const sweepStamp=Date.parse(M[sweep.i].time||"");
-  const first=C.findIndex(b=>Number.isFinite(sweepStamp)&&Date.parse(b.time||"")>sweepStamp);
-  const start=Math.max(2,first<0?C.length-30:first);
-  for(let i=start;i<C.length;i++){
-   const b=C[i],body=Math.abs(b.close-b.open);
-   if(body<atr*.55||(bullish?b.close<=b.open:b.close>=b.open))continue;
+ if(sweep&&mssIndex>=0&&atr>0){
+  const mssStamp=Date.parse(M[mssIndex].time||"");
+  for(let i=2;i<C.length;i++){
+   const x=C[i],t=Date.parse(x.time||""),body=Math.abs(x.close-x.open);
+   if(!Number.isFinite(t)||t<=mssStamp||body<atr*.55||(bullish?x.close<=x.open:x.close>=x.open))continue;
    let opposing=-1;
-   for(let k=i-1;k>=Math.max(start-1,i-8);k--)if(bullish?C[k].close<C[k].open:C[k].close>C[k].open){opposing=k;break;}
+   for(let k=i-1;k>=Math.max(0,i-8);k--)if(bullish?C[k].close<C[k].open:C[k].close>C[k].open){opposing=k;break}
    if(opposing<0)continue;
    const level=C[opposing].open;
-   if(!(bullish?b.close>level:b.close<level))continue;
-   cisd=true;cisdIndex=i;structureLevel=level;
-   for(let j=i;j<Math.min(C.length,i+4);j++){
-    const a=C[j-2],z=C[j],gap=bullish?z.low>a.high:z.high<a.low;
-    if(gap){fvg=bullish?{low:a.high,high:z.low}:{low:z.high,high:a.low};fvgIndex=j;break;}
+   if(!(bullish?x.close>level:x.close<level))continue;
+   cisd=true;cisdIndex=i;structureLevel=level;break;
+  }
+  if(cisd){
+   for(let k=Math.max(0,cisdIndex-1);k+2<C.length;k++){
+    const middle=C[k+1];
+    if(Math.abs(middle.close-middle.open)<atr*.45)continue;
+    const first=C[k],third=C[k+2];
+    if(bullish&&third.low>first.high&&middle.close>middle.open){fvg={low:first.high,high:third.low};fvgIndex=k+2;break}
+    if(!bullish&&third.high<first.low&&middle.close<middle.open){fvg={low:third.high,high:first.low};fvgIndex=k+2;break}
    }
-   if(fvg)break;
   }
   if(fvg&&fvgIndex<C.length-1){
-   const mid=(fvg.low+fvg.high)/2;
-   const touched=last.low<=fvg.high&&last.high>=fvg.low;
+   const mid=(fvg.low+fvg.high)/2,touched=last.low<=fvg.high&&last.high>=fvg.low;
    retest=touched&&(bullish?last.close>mid&&last.close>last.open:last.close<mid&&last.close<last.open);
   }
  }
  let side="WAIT",entry=null,sl=null,tp=null;
- if(sweep&&cisd&&fvg&&retest){
+ if(sweep&&mssIndex>=0&&cisd&&fvg&&retest){
   entry=(fvg.low+fvg.high)/2;
   const buffer=Math.max(.05,atr*.08);sl=bullish?sweep.extreme-buffer:sweep.extreme+buffer;
   const risk=Math.abs(entry-sl),valid=bullish?sl<entry:sl>entry;
-  if(valid&&risk>0&&risk<=atr*3&&Number.isFinite(risk)){side=bullish?"BUY":"SELL";tp=bullish?entry+2*risk:entry-2*risk;}
-  else{entry=sl=tp=null;}
+  if(valid&&risk>0&&risk<=atr*3.5&&Number.isFinite(risk)){side=bullish?"BUY":"SELL";tp=bullish?entry+2*risk:entry-2*risk}
+  else{entry=sl=tp=null}
  }
- const score=[!!sweep,cisd,!!fvg,retest].filter(Boolean).length;
- const grade=side==="WAIT"?"NO TRADE":(bullish?bull4:bear4)?"A+":"A";
- $("bias").textContent=bias;$("liq").textContent="CRT H4 · "+rangeLow.toFixed(2)+" – "+rangeHigh.toFixed(2);
- $("setup").textContent=!sweep?"في انتظار Sweep خارج نطاق H4":bullish?"سحب Low ديال H4 والرجوع داخل الرينج":"سحب High ديال H4 والرجوع داخل الرينج";
+ const score=[!!sweep,mssIndex>=0,cisd,!!fvg,retest].filter(Boolean).length;
+ const grade=side==="WAIT"?"NO TRADE":"A+";
+ $("bias").textContent=bias;
+ $("liq").textContent=sweep?(sweep.side==="bull"?"H1 سحب Low H4":"H1 سحب High H4"):"انتظار H1 Sweep";
+ $("setup").textContent=mssIndex<0?"انتظار M15 MSS":!cisd?"انتظار M5 CISD":!fvg?"انتظار M5 FVG":!retest?"انتظار FVG Retest":"CRT مكتمل · دخول مؤكد";
  $("signal").textContent=side;$("signal").className="signalword "+(side==="BUY"?"buy":side==="SELL"?"sell":"wait");
- $("confidence").textContent=score+" / 4 شروط: Sweep + CISD + FVG + Retest";
- $("grade").textContent=grade==="A+"?"A+ · متوافق مع اتجاه H4":grade==="A"?"A · اتجاه H4 محايد/مخالف":"NO TRADE";
- $("grade").style.color=grade==="A+"?"#35c58b":grade==="A"?"#69a9ff":"#ff6878";
+ $("confidence").textContent=score+" / 5 شروط: H1 Sweep + M15 MSS + M5 CISD + FVG + Retest";
+ $("grade").textContent=grade==="A+"?"A+ · CRT مكتمل":"NO TRADE";
+ $("grade").style.color=grade==="A+"?"#35c58b":"#ff6878";
  $("entry").textContent=entry!==null?entry.toFixed(2):"—";$("sl").textContent=sl!==null?sl.toFixed(2):"—";$("tp").textContent=tp!==null?tp.toFixed(2):"—";
  $("price").textContent=last.close.toFixed(2);$("priceNote").textContent="آخر إغلاق M5 · السعر اللحظي يظهر بعد التحميل";
  const items=[
   ["شمعة CRT · H4",true,"High "+rangeHigh.toFixed(2)+" · Low "+rangeLow.toFixed(2)],
-  ["Sweep · M15",!!sweep,sweep?(bullish?"سحب أسفل Low ثم إغلاق داخل الرينج":"سحب أعلى High ثم إغلاق داخل الرينج")+" · "+sweep.extreme.toFixed(2):"لم يظهر Sweep مؤكد لنطاق H4"],
-  ["CISD · M5",cisd,cisd?"تغير التسليم مؤكد عند "+structureLevel.toFixed(2):"انتظر إغلاق M5 يكسر Open آخر شمعة معاكسة"],
+  ["Liquidity Sweep · H1",!!sweep,sweep?(bullish?"سحب Low وإغلاق H1 داخل الرينج":"سحب High وإغلاق H1 داخل الرينج")+" · "+sweep.extreme.toFixed(2):"لا يوجد Sweep مؤكد بعد إغلاق شمعة H4 المرجعية"],
+  ["MSS + Displacement · M15",mssIndex>=0,mssIndex>=0?"كسر Swing بإغلاق قوي · "+mssLevel.toFixed(2):"انتظر إغلاق M15 يتجاوز آخر Swing مؤكد"],
+  ["CISD · M5",cisd,cisd?"تغير التسليم مؤكد عند "+structureLevel.toFixed(2):"انتظر إغلاق M5 يتجاوز Open آخر شمعة معاكسة"],
   ["FVG · M5",!!fvg,fvg?"المنطقة "+fvg.low.toFixed(2)+" – "+fvg.high.toFixed(2):"خاص FVG ناتج عن Displacement بعد CISD"],
-  ["Retest · M5",retest,retest?"رجوع السعر للـFVG مع إغلاق تأكيدي": "انتظر رجوع السعر للـFVG وإغلاق تأكيدي"],
-  ["اتجاه H4 · سياق فقط",true,"الاتجاه العام: "+bias+" · لا يمنع إشارة CRT عكس الاتجاه"]
+  ["Retest + Entry · M5",retest,retest?"رجوع السعر للـFVG مع إغلاق تأكيدي": "انتظر Retest وإغلاق تأكيدي"],
+  ["اتجاه H4 · سياق فقط",true,"الاتجاه العام: "+bias+" · CRT sweep هو محفز الانعكاس"]
  ];
- $("checklist").innerHTML=items.map(([n,ok,detail],i)=>'<div class="step"><span class="name">'+n+' · '+detail+'</span><span class="status '+(i===5?"info":ok?"ok":"no")+'">'+(i===5?"CONTEXT":ok?"CONFIRMED":"WAITING")+'</span></div>').join("");
+ $("checklist").innerHTML=items.map(([n,ok,detail],i)=>'<div class="step"><span class="name">'+n+' · '+detail+'</span><span class="status '+(i===6?"info":ok?"ok":"no")+'">'+(i===6?"CONTEXT":ok?"CONFIRMED":"WAITING")+'</span></div>').join("");
  $("cisdValue").textContent=structureLevel!==null?structureLevel.toFixed(2):"—";
  $("fvgLow").textContent=fvg?fvg.low.toFixed(2):"—";$("fvgHigh").textContent=fvg?fvg.high.toFixed(2):"—";
  saveConfirmedSignal(side,entry,sl,tp,sweep?"CRT:"+String(sweep.time)+":"+sweep.level.toFixed(2):(last.time||last.close),last.time);
@@ -616,7 +642,7 @@ async function loadLive(){
  const btn=$("liveLoad"),status=$("liveStatus");btn.disabled=true;btn.textContent="جاري تحميل بيانات الذهب...";
  status.textContent="كنجيبو الشموع المغلقة من BiQuote...";
  try{
-  const frames=[["h4","4h",180],["m15","15m",192],["m5","5m",288]];
+  const frames=[["h4","4h",180],["h1","1h",240],["m15","15m",192],["m5","5m",288]];
   const results=await Promise.all(frames.map(async([key,interval,limit])=>{
    const url=`https://biquote.io/api/XAUUSD/ohlc?interval=${interval}&limit=${limit}`;
    const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error(`${key.toUpperCase()} HTTP ${r.status}`);
@@ -626,15 +652,11 @@ async function loadLive(){
    if(rows.length<30)throw Error(`شموع ${key.toUpperCase()} المغلقة غير كافية`);return[key,rows];
   }));
   results.forEach(([k,v])=>data[k]=v);
-  try{
-   const sr=await fetch("https://biquote.io/api/XAGUSD/ohlc?interval=15m&limit=192",{cache:"no-store"});
-   if(sr.ok){const sj=await sr.json();if(Array.isArray(sj.bars))data.silverM15=sj.bars.filter(b=>b.isOpen===false).map(b=>({time:b.openTime,open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close)})).filter(b=>[b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=b.low).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));}
-  }catch(_){data.silverM15=null;}
   if(typeof window.trackSignalOutcomes==="function")window.trackSignalOutcomes(data.m5);
   let quoteNote="",quotePrice=null,quoteLabel="";
   try{const qres=await fetch("https://biquote.io/api/XAUUSD?allowStale=true",{cache:"no-store"});if(qres.ok){const q=await qres.json();if(Number.isFinite(Number(q.mid))){quotePrice=Number(q.mid);quoteLabel=`سعر BiQuote · ${q.stale?"آخر سعر قديم":"مباشر"} · ${q.source||""}`;quoteNote=q.stale?"تنبيه: آخر سعر قديم/السوق قد يكون مغلقاً.":"السعر اللحظي تم تحديثه.";}}}catch(_){quoteNote="تعذر تحديث السعر اللحظي؛ التحليل مبني على آخر شمعة مغلقة.";}
-  status.textContent=`تم تحميل الشموع المغلقة: H4 ${data.h4.length} · M15 ${data.m15.length} · M5 ${data.m5.length}. ${quoteNote}`;
-  $("dataInfo").textContent=`المصدر: BiQuote API · آخر شمعة M5: ${data.m5.at(-1).time||"غير معروف"} · التوقيت UTC`;
+  status.textContent=`تم تحميل الشموع المغلقة: H4 ${data.h4.length} · H1 ${data.h1.length} · M15 ${data.m15.length} · M5 ${data.m5.length}. ${quoteNote}`;
+  $("dataInfo").textContent=`المصدر: BiQuote API · آخر شمعة M5: ${data.m5.at(-1).time||"غير معروف"} · الفريمات H4/H1/M15/M5 · UTC`;
   analyze();
   if(quotePrice!==null){$("price").textContent=quotePrice.toFixed(2);$("priceNote").textContent=quoteLabel;checkPriceAlerts(quotePrice);} 
  }catch(e){status.textContent="فشل تحميل البيانات: "+e.message+". تأكد من الاتصال أو جرّب لاحقاً.";$("dataInfo").textContent="لم يكتمل تحميل البيانات؛ لا توجد إشارة صالحة.";}
@@ -804,8 +826,8 @@ $("liveLoad").addEventListener("click",loadLive);
  <article class="help-item"><b>📈 مبيان التداول</b><p>كتشوف فيه حركة الذهب والثمن، وكتراقب المستويات قبل اتخاذ القرار.</p></article>
  <article class="help-item"><b>🎯 تحليل وإشارة الذهب</b><p>كيعرض خلاصة التحليل: BUY أو SELL أو WAIT، مع درجة التوافق ومعلومات الصفقة.</p></article>
  <article class="help-item"><b>🧭 سياق H4</b><p>كيعطيك الاتجاه والبنية العامة للسوق. استعملو كسياق، ماشي كإشارة دخول بوحدو.</p></article>
- <article class="help-item"><b>💧 السيولة على M15</b><p>كتراقب القمم والقيعان القريبة اللي ممكن يتجمع حداها وقف الخسارة.</p></article>
- <article class="help-item"><b>⚡ تأكيد الدخول على M5</b><p>كتراقب نطاق شمعة H4، ثم Sweep على M15، وبعدها Displacement وكسر البنية على M5.</p></article>
+ <article class="help-item"><b>💧 السيولة على M15</b><p>كتأكد واش الثمن سحب High أو Low ديال شمعة H4 ورجع سد داخل النطاق.</p></article>
+ <article class="help-item"><b>⚡ تأكيد الدخول على M5</b><p>كتبدأ بنطاق H4، ثم H1 Sweep، وM15 MSS، وبعدها M5 CISD وFVG وRetest قبل الدخول.</p></article>
  <article class="help-item"><b>🛑 وقف الخسارة SL</b><p>المستوى اللي كتخرج عندو الصفقة إلا تحرك السعر ضدك؛ كيبان الثمن والمسافة بالـ Pips.</p></article>
  <article class="help-item"><b>🏁 الأهداف TP</b><p>مستويات جني الربح، مع ثمن كل هدف والمسافة ديالو بالـ Pips.</p></article>
  <article class="help-item"><b>📚 سجل الإشارات</b><p>كيجمع الإشارات المسجلة؛ ضغط على أي إشارة باش تشوف التفاصيل والتطور ديالها.</p></article>
