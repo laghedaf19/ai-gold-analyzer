@@ -61,9 +61,9 @@ function detectSmt(gold, silver) {
   return "none";
 }
 
-function analyze(H, H1, M15, M5) {
+function analyze(H, M15, M5) {
   const wait = (extra = {}) => ({ side:"WAIT", entry:null, sl:null, tp:null, score:0, grade:"NO TRADE", bias:"neutral", ...extra });
-  if (H.length < 30 || H1.length < 8 || M15.length < 20 || M5.length < 30) return wait();
+  if (H.length < 30 || M15.length < 20 || M5.length < 30) return wait();
 
   // H4: use the latest fully closed H4 candle as the CRT dealing range.
   const rangeCandle = H.at(-1);
@@ -82,10 +82,10 @@ function analyze(H, H1, M15, M5) {
     else if (hs[1].p < hs[0].p && ls[1].p < ls[0].p) bias = "bearish";
   }
 
-  // H1: require a real wick sweep of the H4 range and a close back inside it.
+  // M15: require a real wick sweep of the H4 range and a close back inside it.
   let sweep = null;
-  for (let i = 0; i < H1.length; i++) {
-    const b = H1[i], t = Date.parse(b.time || "");
+  for (let i = 0; i < M15.length; i++) {
+    const b = M15[i], t = Date.parse(b.time || "");
     if (!Number.isFinite(t) || t < rangeCloseTime) continue;
     if (b.high > rangeHigh && b.close < rangeHigh && b.close > rangeLow)
       sweep = { side:"bear", i, level:rangeHigh, extreme:b.high, time:b.time };
@@ -99,7 +99,7 @@ function analyze(H, H1, M15, M5) {
   const sweepTime = Date.parse(sweep.time || "");
   if (!Number.isFinite(sweepTime)) return wait({ bias, rangeHigh, rangeLow });
 
-  // CRT execution order: H1 sweep -> distinct M5 MSS -> distinct later M5 CISD -> M5 FVG retest.
+  // CRT execution order: H4 range -> M15 sweep -> M5 MSS -> M5 CISD -> M5 FVG retest.
   // M5: after the H1 sweep, require a displacement close through the last confirmed opposing swing.
   const atrMss = averageTrueRange(M5, 14);
   if (!(atrMss > 0)) return wait({ bias, rangeHigh, rangeLow, sweepTime:sweep.time });
@@ -175,7 +175,7 @@ function analyze(H, H1, M15, M5) {
   if (!fvg || fvgIndex >= M5.length - 1) return wait({
     bias, rangeHigh, rangeLow, rangeTime:rangeCandle.time || "",
     sweepTime:sweep.time, sweepLevel:sweep.level, sweepSide:sweep.side,
-    sweepExtreme:sweep.extreme, mss:true, mssTime:M15[mssIndex].time || "",
+    sweepExtreme:sweep.extreme, mss:true, mssTime:M5[mssIndex].time || "",
     mssLevel, cisd:true, cisdTime:M5[cisdIndex].time || "", fvg:false
   });
 
@@ -206,7 +206,7 @@ function analyze(H, H1, M15, M5) {
     candleTime:last.time || "", sweepTime:sweep.time || "",
     sweepLevel:sweep.level, sweepSide:sweep.side, sweepExtreme:sweep.extreme,
     rangeHigh, rangeLow, rangeTime:rangeCandle.time || "",
-    mss:true, mssTime:M15[mssIndex].time || "", mssLevel,
+    mss:true, mssTime:M5[mssIndex].time || "", mssLevel,
     cisd:true, cisdTime:M5[cisdIndex].time || "", structureLevel,
     fvgLow:fvg.low, fvgHigh:fvg.high, fvgTime:M5[fvgIndex].time || "",
     retest, stopDistance:entry !== null && sl !== null ? Math.abs(entry - sl) : null
@@ -371,11 +371,11 @@ async function monitorPriceAlerts(env) {
 async function monitor(env) {
   if (!env.STATE || !env.TOKENS) throw new Error("STATE and TOKENS KV bindings must be configured");
   try { await monitorPriceAlerts(env); } catch (error) { console.error("Price alert monitor failed:", error); }
-  const [H, H1, M15, M5] = await Promise.all([
-    getBars("4h", 180), getBars("1h", 240),
-    getBars("15m", 192), getBars("5m", 288)
+  const [H, M15, M5] = await Promise.all([
+    getBars("4h", 180), getBars("15m", 192),
+    getBars("5m", 288)
   ]);
-  const signal = analyze(H, H1, M15, M5);
+  const signal = analyze(H, M15, M5);
   const previous = await env.STATE.get("last-signal-key");
   // Keep the last confirmed setup key even when the current scan temporarily returns WAIT.
   // A new liquidity sweep has a different sweepTime and can trigger a fresh notification.
