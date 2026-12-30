@@ -283,7 +283,7 @@ async function sendFcm(env, notification) {
         body: JSON.stringify({ message: {
           token: saved.token,
           notification: { title: notification.title, body: notification.body },
-          android: { priority: "HIGH", notification: { channel_id: "gold_signals" } }
+          android: { priority: "HIGH", ttl: "30s", notification: { channel_id: "gold_signals" } }
         } })
       });
       if (response.ok) sent++;
@@ -393,7 +393,37 @@ async function monitor(env) {
   // One notification per confirmed liquidity-sweep setup; entry-price/CISD recalculations do not create a new trade.
   const key = `${signal.side}:${signal.sweepTime}:${Number(signal.sweepLevel).toFixed(2)}`;
   if (key === previous) return;
+  // Reject signals whose M5 setup is no longer fresh. candleTime is the open time
+  // of the last fully closed M5 candle returned by the market-data provider.
+  const now = Date.now();
+  const signalBarClose = Date.parse(signal.candleTime || "") + 5 * 60 * 1000;
+  if (!Number.isFinite(signalBarClose) || now - signalBarClose > 120000 || signalBarClose > now + 30000) {
+    console.warn("Skipping stale signal: M5 confirmation candle is too old");
+    return;
+  }
+
+  // Recheck the latest closed M1 price immediately before FCM delivery.
+  const freshBars = await getBars("1m", 3);
+  const latestPriceBar = freshBars.at(-1);
+  const latestPriceBarClose = latestPriceBar ? Date.parse(latestPriceBar.time || "") + 60 * 1000 : NaN;
+  if (!latestPriceBar || !Number.isFinite(latestPriceBarClose) ||
+      now - latestPriceBarClose > 90000 || latestPriceBarClose > now + 30000) {
+    console.warn("Skipping signal: no fresh M1 market price available");
+    return;
+  }
+
   const risk = Math.abs(entry - stop);
+  const livePrice = latestPriceBar.close;
+  const maxChase = risk * 0.20;
+  const maxRetrace = risk * 0.15;
+  const priceStillNearEntry = signal.side === "BUY"
+    ? livePrice >= entry - maxRetrace && livePrice <= entry + maxChase && livePrice > stop
+    : livePrice <= entry + maxRetrace && livePrice >= entry - maxChase && livePrice < stop;
+  if (!priceStillNearEntry) {
+    console.warn(`Skipping stale ${signal.side}: entry ${entry.toFixed(2)}, latest M1 close ${livePrice.toFixed(2)}`);
+    return;
+  }
+
   const direction = signal.side === "BUY" ? 1 : -1;
   // Match the three targets already used by the app's signal-history tracker.
   const targets = [entry + direction * risk, entry + direction * risk * 1.5, entry + direction * risk * 2];
